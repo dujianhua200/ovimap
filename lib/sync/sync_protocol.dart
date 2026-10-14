@@ -34,6 +34,36 @@ String projectRestorePath(String cid) => '/project/$cid/restore';
 /// `PUT/GET /project/:id/cadcraft`，与现有端点同鉴权、同信封、同 `baseRev`。
 String cadcraftPath(String cid) => '/project/$cid/cadcraft';
 
+// ---- Phase 2 实时 socket 双向同步（`docs/cadcraft-link.md` §8）----
+
+///
+/// - 端点 `GET /cadcraft/ws`（WebSocket 升级；与现有 `GET /ws` 进度推送分开）。
+/// - 鉴权：复用同步中间件 `Authorization: Bearer <token>`（token 只走头，
+///   绝不进 URL / 文件 / 日志）。
+/// - 消息信封 `{seq?, type, opId, deviceId, sender, cid, updated_at, payload}`，
+///   其中 `updated_at` **恒为 `null`**（`MapLabel` 无逐点时间戳，绝不编造；
+///   轨迹 Feature 的 `timestamps` 同样恒 `null`，§2.5.2）。
+/// - 冲突：滑洲云图（`sender == 'ovimap'`）优先，CadCraft 侧 stale 写被拒绝
+///   并收到 `conflict` 报告（本任务裁决；设计文档 §8.3 的要素级 LWW 在此
+///   被“ovimap 优先”取代——`updated_at` 恒 null，无法做 LWW 比较）。
+/// - 冲突判定键：每要素的服务端 `seq`（`baseSeq`）；CadCraft 写操作须带上
+///   该要素最后已知的 `baseSeq`，不符 → 冲突；ovimap 写操作永不因 stale
+///   被拒绝。
+const String kPathCadcraftWs = '/cadcraft/ws';
+
+/// Phase 2 心跳间隔（设计 §8.4：30s `ping`）。
+const Duration kCadcraftWsHeartbeat = Duration(seconds: 30);
+
+/// 连续无 `pong` 次数上限（设计 §8.4：3 次视为断线）。
+const int kCadcraftWsMaxMissedPongs = 3;
+
+/// 重连退避：1s → 2s → 4s → … 上限 60s（设计 §8.4，指数退避）。
+const Duration kCadcraftWsReconnectMin = Duration(seconds: 1);
+const Duration kCadcraftWsReconnectMax = Duration(seconds: 60);
+
+/// 服务端每工程保留的操作日志上限（设计 §8.2 建议 N=1000；超出则只提供快照）。
+const int kCadcraftWsMaxLogOps = 1000;
+
 /// CadCraft 桥接请求体上限（字符数；geojson 文本 / dxf base64 各自计）。
 /// 超限 → 400 拒绝（防超大 body 撑爆服务端内存）。
 const int kCadcraftMaxGeojsonChars = 32 * 1024 * 1024;

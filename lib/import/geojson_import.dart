@@ -192,6 +192,37 @@ class GeojsonLabelImporter {
     );
   }
 
+  /// Phase 2 实时同步：把一条或多条 GeoJSON Feature（服务端 `op` /
+  /// `snapshot` 的 payload）按 §6 upsert 到现有标签。
+  ///
+  /// 实现 = 把 Feature 们包成最小合法文档后走 [importGeojson]（复用同一套
+  /// 校验/upsert/报告逻辑，不另写转换分支）。`ovimap_georef` 只需投影名 /
+  /// 半径通过校验——GeoJSON 坐标本身是 WGS-84，原点不参与换算。
+  /// 不做冲突判定（Phase 2 冲突由服务端 Hub 在写入前裁决，§8）。
+  static CadcraftImportOutcome importFeatures(
+    List<Map<String, dynamic>> features, {
+    required List<MapLabel> existing,
+  }) {
+    return importGeojson(
+      jsonEncode({
+        'type': 'FeatureCollection',
+        'ovimap_georef': {
+          'projection': 'OVIMAP_SPHERICAL_TM',
+          'radius': 6378137.0,
+          'scale_factor': 1.0,
+        },
+        'ovimap_meta': {
+          'schema_version': '1.0',
+          'exporter': 'cadcraft',
+          'delete_mode': 'none',
+        },
+        'ovimap_deletes': [],
+        'features': features,
+      }),
+      existing: existing,
+    );
+  }
+
   /// 高层入口：解析 + 冲突判定 + upsert + 删除，一次返回新标签列表与报告。
   ///
   /// [existing] 为当前工程标签（不被修改）；[lastSyncExportedAt] 为 ovimap

@@ -26,6 +26,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../sync_protocol.dart';
 import '../sync_models.dart';
+import 'cadcraft_realtime_hub.dart';
 import 'pairing.dart';
 import 'photo_upload.dart';
 import 'server_store.dart';
@@ -90,6 +91,12 @@ class SyncServer {
   HttpServer? _http;
   final Set<WebSocketChannel> _sockets = {};
 
+  /// Phase 2 实时同步（`GET /cadcraft/ws`，§8）：服务端 Hub（纯逻辑）+
+  /// 每工程的 socket 集合（Hub 返回的 broadcasts 写给同房其他客户端）。
+  final CadcraftRealtimeHub _cadcraftHub = CadcraftRealtimeHub();
+  final Map<String, Set<WebSocketChannel>> _cadcraftSockets = {};
+  final Map<WebSocketChannel, String> _cadcraftSocketCid = {};
+
   bool get running => _http != null;
 
   int get port => _http?.port ?? -1;
@@ -112,6 +119,13 @@ class SyncServer {
       } catch (_) {}
     }
     _sockets.clear();
+    for (final s in _cadcraftSockets.values.expand((e) => e).toList()) {
+      try {
+        await s.sink.close();
+      } catch (_) {}
+    }
+    _cadcraftSockets.clear();
+    _cadcraftSocketCid.clear();
     await http?.close(force: true);
     serverLog('服务已停止');
   }
@@ -147,7 +161,8 @@ class SyncServer {
       ..put('/project/<cid>/photos/<uid>/chunk/<i>', _photoChunk)
       ..get('/project/<cid>/photos/<uid>/status', _photoStatus)
       ..post('/project/<cid>/photos/<uid>/complete', _photoComplete)
-      ..get(kPathWs, _ws);
+      ..get(kPathWs, _ws)
+      ..get(kPathCadcraftWs, _cadcraftWs);
 
     final withAuth = _authMiddleware();
     return const Pipeline()
@@ -613,6 +628,82 @@ class SyncServer {
         });
         return handler(req);
       });
+
+  /// `GET /cadcraft/ws`：Phase 2 实时 socket 双向同步（§8）。
+  ///
+  /// 鉴权复用中间件（`Authorization: Bearer`，401 已在中间件处理）。
+  /// 消息分发走 [CadcraftRealtimeHub]（纯逻辑）：Hub 返回的 replies 写给
+  /// 发送方，broadcasts 写给同工程（同 `cid`）的其他客户端。
+  /// 非法 JSON / 非对象消息 → 回 `error`，不断线、不崩溃。
+  Future<Response> _cadcraftWs(Request req) => _guard(() async {
+        final handler = webSocketHandler((WebSocketChannel ws, String? _) {
+          ws.stream.listen(
+            (raw) {
+              Map<String, dynamic>? msg;
+              try {
+                final decoded = jsonDecode(raw.toString());
+                if (decoded is Map) {
+                  msg = Map<String, dynamic>.from(decoded);
+                }
+              } catch (_) {}
+              if (msg == null) {
+                _cadcraftSend(ws, {
+                  'type': 'error',
+                  'message': '实时消息不是合法 JSON 对象，已忽略',
+                });
+                return;
+              }
+              final cid = msg['cid']?.toString() ?? '';
+              if (cid.isEmpty) {
+                _cadcraftSend(ws, {
+                  'type': 'error',
+                  'message': '实时消息缺 cid（工程 id 必填），已忽略',
+                });
+                return;
+              }
+              // 注册 / 换房：socket 跟随最新消息的 cid。
+              final prev = _cadcraftSocketCid[ws];
+              if (prev != null && prev != cid) {
+                _cadcraftSockets[prev]?.remove(ws);
+              }
+              _cadcraftSocketCid[ws] = cid;
+              _cadcraftSockets
+                  .putIfAbsent(cid, () => <WebSocketChannel>{})
+                  .add(ws);
+              final result = _cadcraftHub.handleMessage(cid, msg);
+              for (final r in result.replies) {
+                _cadcraftSend(ws, r);
+              }
+              final others = _cadcraftSockets[cid];
+              if (others != null) {
+                for (final other in others.toList()) {
+                  if (identical(other, ws)) continue;
+                  for (final b in result.broadcasts) {
+                    _cadcraftSend(other, b);
+                  }
+                }
+              }
+            },
+            onDone: () => _cadcraftSocketGone(ws),
+            onError: (_) => _cadcraftSocketGone(ws),
+            cancelOnError: true,
+          );
+        });
+        return handler(req);
+      });
+
+  void _cadcraftSend(WebSocketChannel ws, Map<String, dynamic> msg) {
+    try {
+      ws.sink.add(jsonEncode(msg));
+    } catch (_) {
+      _cadcraftSocketGone(ws);
+    }
+  }
+
+  void _cadcraftSocketGone(WebSocketChannel ws) {
+    final cid = _cadcraftSocketCid.remove(ws);
+    if (cid != null) _cadcraftSockets[cid]?.remove(ws);
+  }
 }
 
 /// UDP 局域网发现广播（设计稿 §2.5）。
