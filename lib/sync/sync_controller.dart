@@ -124,6 +124,37 @@ class SyncController extends ChangeNotifier {
     );
   }
 
+  /// 供 CadCraft 联动 UI 使用的 SyncApi（未配置 → null）。
+  SyncApi? get syncApi => _api();
+
+  /// `GET /project/:cid/cadcraft`：桥接快照（未配置 → 抛 401 中文异常）。
+  Future<CadcraftSnapshot?> fetchCadcraft(String cid) async {
+    final api = _api();
+    if (api == null) {
+      throw SyncApiException(401, '同步未配置（请先配对同步服务器）');
+    }
+    return api.fetchCadcraft(cid);
+  }
+
+  /// `PUT /project/:cid/cadcraft`：桥接写出（未配置 → 抛 401 中文异常）。
+  Future<PutResult> putCadcraft(
+    String cid, {
+    required int baseRev,
+    required String geojson,
+    String? dxfBase64,
+    required int updatedAt,
+  }) async {
+    final api = _api();
+    if (api == null) {
+      throw SyncApiException(401, '同步未配置（请先配对同步服务器）');
+    }
+    return api.putCadcraft(cid,
+        baseRev: baseRev,
+        geojson: geojson,
+        dxfBase64: dxfBase64,
+        updatedAt: updatedAt);
+  }
+
   // ===================== 生命周期 =====================
 
   /// 启动：加载身份 + 旁路 → 已配置则拉索引 + 冲洗队列 + 起轮询定时器。
