@@ -30,6 +30,8 @@ Future<void> showToolsMenu(
               () => openExportCenter(context, st)),
           sheetTile(context, '导入对象文件（KML/KMZ/奥维）',
               () => showImportDialog(context, st)),
+          sheetTile(context, '从 CadCraft 导入 GeoJSON（按 ID 回填当前工程）',
+              () => showCadcraftImportDialog(context, st)),
           sheetTile(context, '杆路点表（定位/属性/查长度）', onPoleTable),
           sheetTile(context, '竣工资料一键成册（ZIP 交结算）',
               () => showArchiveBookDialog(context, st)),

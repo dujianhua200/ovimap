@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../export/basemap.dart';
 import '../export/basemap_file_import.dart';
 import '../export/building_fallback.dart';
+import '../export/cadcraft_send.dart';
 import '../export/csv.dart';
 import '../geo/geo_convert.dart';
 import '../export/dxf.dart';
@@ -25,6 +26,7 @@ import '../export/overpass.dart';
 import '../export/topo.dart';
 import '../export/topo_png.dart';
 import '../geo/geo_util.dart';
+import '../import/geojson_import.dart';
 import '../import/import_model.dart';
 import '../import/importer.dart';
 import '../import/ovobj_parser.dart';
@@ -828,6 +830,21 @@ Future<void> showExportDialog(BuildContext context, List<MapLabel> labels,
               try {
                 final f = await KmlExporter.export(name, labels);
                 if (context.mounted) shareFile(context, f);
+              } catch (e) {
+                if (context.mounted) toast(context, '导出失败：$e');
+              }
+            }),
+            _exportTile('📤 发送到 CadCraft（GeoJSON + 带地理参照 DXF）', () async {
+              Navigator.pop(context);
+              try {
+                final r = await CadcraftSend.generate(
+                    name: name, labels: labels);
+                if (!context.mounted) return;
+                if (r.warnings.isNotEmpty) {
+                  toast(context, 'DXF 警告：${r.warnings.join('；')}');
+                }
+                await shareFile(context, r.geojsonFile);
+                if (context.mounted) await shareFile(context, r.dxfFile);
               } catch (e) {
                 if (context.mounted) toast(context, '导出失败：$e');
               }
@@ -2580,6 +2597,106 @@ Future<void> showImportDialog(BuildContext context, AppState st) async {
         // 粘贴内容按 .kml 解析。
         await runImport('pasted.kml', Uint8List.fromList(utf8.encode(raw)));
       }),
+    ],
+  );
+}
+
+/// 从 CadCraft 导入 GeoJSON（按 ID 回填**当前工程**，往返同步）。
+///
+/// - 文件：CadCraft 侧 `GEOJSONEXPORT` 导出的同 schema GeoJSON
+///   （`ovimap_id` / `ovimap_georef` / `ovimap_meta`，见 `docs/cadcraft-link.md`）；
+/// - 匹配：按 `ovimap_id` upsert（已有且内容变化 → 更新；新增 → 追加；
+///   内容相同 → 跳过），不重复、不丢 ID；
+/// - 删除默认关闭：仅 `ovimap_deletes` + `delete_mode == "sync"` 时删除；
+/// - 冲突（MVP，工程级粒度）：文件 `exported_at` ≤ 上次同步戳且内容不同 →
+///   保留 ovimap 版本，冲突要素进报告（上次同步戳尚未持久化存储，本对话框
+///   暂传 null，即不做冲突判定；见 `GeojsonLabelImporter.importGeojson`）；
+/// - 落盘：一次快照覆盖整批改动（Ctrl+Z / 撤销可还原），经 `persistLabels`
+///   同步写回草稿与已打开的收藏工程；
+/// - 照片只回传文件名，不回传二进制；CadCraft 侧改了坐标/名称后导回即生效。
+Future<void> showCadcraftImportDialog(
+    BuildContext context, AppState st) async {
+  FilePickerResult? picked;
+  try {
+    picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['geojson', 'json'],
+      withData: false,
+    );
+  } catch (e) {
+    if (context.mounted) toast(context, '打开文件选择器失败：$e');
+    return;
+  }
+  if (picked == null || picked.files.isEmpty) return;
+  final f = picked.files.first;
+  final path = f.path;
+  if (path == null || path.isEmpty) {
+    if (context.mounted) toast(context, '读取失败：无法获取所选文件的内容');
+    return;
+  }
+  final String text;
+  try {
+    text = await File(path).readAsString();
+  } catch (e) {
+    if (context.mounted) toast(context, '读取失败：$e');
+    return;
+  }
+  // 先试算（纯函数，不改数据），供确认框展示。
+  final CadcraftImportOutcome outcome;
+  try {
+    outcome = GeojsonLabelImporter.importGeojson(
+      text,
+      existing: st.labels,
+    );
+  } on FormatException catch (e) {
+    if (context.mounted) toast(context, '导入失败：${e.message}');
+    return;
+  } catch (e) {
+    if (context.mounted) toast(context, '导入失败：$e');
+    return;
+  }
+  final report = outcome.report;
+  if (!context.mounted) return;
+  final lines = <String>[
+    '文件：${f.name}',
+    '将回填到当前工程「${st.projectName.isEmpty ? '当前草稿' : st.projectName}」'
+        '（${st.labels.length} 个点）',
+    '新增 ${report.added} 个 · 更新 ${report.updated} 个 · '
+        '跳过 ${report.skipped} 个（内容相同）· 删除 ${report.deleted} 个',
+  ];
+  if (report.conflicts.isNotEmpty) {
+    lines.add('冲突（已保留 ovimap 版本，未应用）：${report.conflicts.join('、')}');
+  }
+  if (report.warnings.isNotEmpty) {
+    lines.add('警告：\n${report.warnings.join('\n')}');
+  }
+  lines.add('整批改动可撤销。');
+  await showDarkDialog(
+    context,
+    title: '从 CadCraft 导入 GeoJSON',
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          lines.join('\n'),
+          style: const TextStyle(color: kTextSub, fontSize: 12),
+        ),
+      ],
+    ),
+    actions: [
+      darkTextBtn('取消', () => Navigator.pop(context), color: kTextSub),
+      darkTextBtn('确认回填', () async {
+        Navigator.pop(context);
+        st.pushUndoSnapshot();
+        st.labels = outcome.labels;
+        st.persistLabels();
+        if (context.mounted) {
+          toast(context,
+              '已回填：新增 ${report.added} 个 · 更新 ${report.updated} 个'
+              ' · 跳过 ${report.skipped} 个 · 删除 ${report.deleted} 个，可撤销回退');
+        }
+      }, color: kGreen),
     ],
   );
 }
