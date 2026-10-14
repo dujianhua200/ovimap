@@ -6,7 +6,10 @@
 /// `{code, data, message}`，`Authorization: Bearer <账号token>` 鉴权。
 ///
 /// 新增：`POST /pair`（配对码换 token）、照片分块上传
-/// （`.../photos/init|chunk|status|complete`）、`GET /ws`（进度推送）。
+/// （`.../photos/init|chunk|status|complete`）、`GET /ws`（进度推送）、
+/// CadCraft 桥接 `PUT/GET /project/:cid/cadcraft`
+/// （`docs/cadcraft-link.md` §7.3：同鉴权/信封/`baseRev`，独立 rev 序列，
+/// 不读写 collection `payload`）。
 ///
 /// 所有 handler 异常统一转 500 中文响应，不抛到 shelf。
 library;
@@ -135,6 +138,8 @@ class SyncServer {
       ..get('/project/<cid>', _getProject)
       ..put('/project/<cid>', _putProject)
       ..delete('/project/<cid>', _deleteProject)
+      ..get('/project/<cid>/cadcraft', _getCadcraft)
+      ..put('/project/<cid>/cadcraft', _putCadcraft)
       ..get('/project/<cid>/history', _history)
       ..post('/project/<cid>/restore', _restore)
       ..post(kPathPair, _pair)
@@ -400,6 +405,118 @@ class SyncServer {
         );
         await _store.saveSnapshot(accountId, next);
         serverLog('恢复工程 $cid 到 rev=$rev（新 rev=${next.rev}）');
+        return _ok({'rev': next.rev});
+      });
+
+  // ===================== CadCraft 桥接（§7.3，Phase 1.5） =====================
+
+  /// `GET /project/:cid/cadcraft`：拉取最新 GeoJSON（+ 可选 DXF base64）。
+  /// 不存在 → 404。CadCraft 只读此端点，不读写 collection `payload`。
+  Future<Response> _getCadcraft(Request req) => _guard(() async {
+        final accountId = _accountId(req);
+        final cid = req.params['cid'] ?? '';
+        final blob = await _store.latestCadcraft(accountId, cid);
+        if (blob == null) {
+          return _fail(404, 404, '工程 CadCraft 数据不存在：$cid（尚未发送到 CadCraft）');
+        }
+        return _ok({
+          'rev': blob.rev,
+          'updatedAt': blob.updatedAt,
+          'lastDeviceId': blob.lastDeviceId,
+          'lastDeviceName': blob.lastDeviceName,
+          'geojson': blob.geojson,
+          'dxf': blob.dxf,
+          'hasDxf': blob.dxf != null && blob.dxf!.isNotEmpty,
+        });
+      });
+
+  /// `PUT /project/:cid/cadcraft`：写出 GeoJSON 文本到服务端。
+  ///
+  /// 请求体为 JSON 信封（与设计文档“body = GeoJSON 文本”的差异说明：
+  /// 信封才能携带 `baseRev` / 设备字段并复用服务端现有 JSON 解析与
+  /// 409 处理；CadCraft 客户端按信封发送，不得发裸 GeoJSON 文本）：
+  /// ```json
+  /// {"baseRev": 0, "geojson": "<.ovimap.geojson 文本>",
+  ///  "dxf": "<.ovimap.dxf 字节 base64，可选>",
+  ///  "deviceId": "…", "deviceName": "…", "updatedAt": 0}
+  /// ```
+  /// - `baseRev` 乐观并发：`baseRev != 服务端 cadcraft rev` → 409，
+  ///   响应体与 `PUT /project/:id` 同形（`serverRev` 等）；不留冲突快照
+  ///   （调用方 GET 后按新 baseRev 重试）；
+  /// - `geojson` 做 fail-fast 校验：必须是合法 JSON 且
+  ///   `type == "FeatureCollection"`（完整 Schema 校验由导入方做）；
+  /// - `dxf`（可选）只校验 base64 合法性，服务端不解析 DXF；
+  /// - 桥接 rev 独立于工程快照 rev；写桥接不触动工程快照。
+  Future<Response> _putCadcraft(Request req) => _guard(() async {
+        final accountId = _accountId(req);
+        final cid = req.params['cid'] ?? '';
+        if (cid.isEmpty) return _fail(400, 400, '工程 id 不能为空');
+        final body = await _readJson(req);
+        final Object? rawBaseRev = body['baseRev'];
+        final int? baseRev = rawBaseRev is num ? rawBaseRev.toInt() : null;
+
+        final geojson = body['geojson'];
+        if (geojson is! String || geojson.isEmpty) {
+          return _fail(400, 400,
+              '缺少 geojson 字段（请按 JSON 信封发送：{baseRev, geojson, dxf?}）');
+        }
+        if (geojson.length > kCadcraftMaxGeojsonChars) {
+          return _fail(400, 400, 'geojson 超限（>32MB），拒绝保存');
+        }
+        try {
+          final decoded = jsonDecode(geojson);
+          if (decoded is! Map || decoded['type'] != 'FeatureCollection') {
+            return _fail(400, 400, 'geojson 不是 FeatureCollection');
+          }
+        } catch (_) {
+          return _fail(400, 400, 'geojson 不是合法 JSON');
+        }
+
+        String? dxfBase64;
+        final dxf = body['dxf'];
+        if (dxf != null) {
+          if (dxf is! String || dxf.isEmpty) {
+            return _fail(400, 400, 'dxf 字段必须为 base64 字符串');
+          }
+          if (dxf.length > kCadcraftMaxDxfChars) {
+            return _fail(400, 400, 'dxf 超限（>32MB base64），拒绝保存');
+          }
+          try {
+            base64Decode(dxf);
+          } catch (_) {
+            return _fail(400, 400, 'dxf 不是合法 base64');
+          }
+          dxfBase64 = dxf;
+        }
+
+        final current = await _store.latestCadcraft(accountId, cid);
+        final currentRev = current?.rev ?? 0;
+        if (!revAccepts(baseRev: baseRev, currentRev: currentRev)) {
+          return _fail(409, 409, '版本冲突：服务端已有更新', {
+            'serverRev': currentRev,
+            'serverUpdatedAt': current?.updatedAt ?? 0,
+            'serverDeviceName': current?.lastDeviceName ?? '',
+            'serverDeviceId': current?.lastDeviceId ?? '',
+          });
+        }
+        final next = CadcraftBlob(
+          id: cid,
+          rev: currentRev + 1,
+          updatedAt: (body['updatedAt'] as num?)?.toInt() ??
+              DateTime.now().millisecondsSinceEpoch,
+          lastDeviceId: (body['deviceId'] as String?) ?? '',
+          lastDeviceName: (body['deviceName'] as String?) ?? '',
+          geojson: geojson,
+          dxf: dxfBase64,
+        );
+        await _store.saveCadcraft(accountId, next);
+        broadcast({
+          'type': 'progress',
+          'op': 'cadcraft-put',
+          'cid': cid,
+          'rev': next.rev,
+          'accountId': accountId,
+        });
         return _ok({'rev': next.rev});
       });
 

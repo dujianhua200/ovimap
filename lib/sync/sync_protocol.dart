@@ -29,6 +29,15 @@ const String kPathWs = '/ws';
 String projectPath(String cid) => '/project/$cid';
 String projectHistoryPath(String cid) => '/project/$cid/history';
 String projectRestorePath(String cid) => '/project/$cid/restore';
+
+/// CadCraft 桥接端点（`docs/cadcraft-link.md` §7.3，Phase 1.5）：
+/// `PUT/GET /project/:id/cadcraft`，与现有端点同鉴权、同信封、同 `baseRev`。
+String cadcraftPath(String cid) => '/project/$cid/cadcraft';
+
+/// CadCraft 桥接请求体上限（字符数；geojson 文本 / dxf base64 各自计）。
+/// 超限 → 400 拒绝（防超大 body 撑爆服务端内存）。
+const int kCadcraftMaxGeojsonChars = 32 * 1024 * 1024;
+const int kCadcraftMaxDxfChars = 32 * 1024 * 1024;
 String photoInitPath(String cid) => '/project/$cid/photos/init';
 String photoChunkPath(String cid, String uploadId, int index) =>
     '/project/$cid/photos/$uploadId/chunk/$index';

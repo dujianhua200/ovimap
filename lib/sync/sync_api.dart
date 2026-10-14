@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'sync_models.dart';
+import 'sync_protocol.dart';
 
 /// 网络层异常：HTTP 非 2xx / 业务 `code != 0` / 无网。
 class SyncApiException implements Exception {
@@ -233,6 +234,47 @@ class SyncApi {
         for (final e in versions)
           if (e is Map) VersionInfo.fromJson(Map<String, dynamic>.from(e))
     ];
+  }
+
+  /// `PUT /project/:id/cadcraft`：写出 GeoJSON 文本到服务端
+  /// （CadCraft 桥接，`docs/cadcraft-link.md` §7.3）。
+  ///
+  /// 请求体为 JSON 信封 `{baseRev, geojson, dxf?, deviceId, deviceName,
+  /// updatedAt}`（`dxf` 为 `.ovimap.dxf` 字节的 base64，可选）。
+  /// 返回 [PutOk] / [PutConflict]，与 `PUT /project/:id` 同语义。
+  Future<PutResult> putCadcraft(
+    String cid, {
+    required int baseRev,
+    required String geojson,
+    String? dxfBase64,
+    required int updatedAt,
+  }) async {
+    final body = <String, dynamic>{
+      'baseRev': baseRev,
+      'geojson': geojson,
+      'deviceId': deviceId,
+      'deviceName': deviceName,
+      'updatedAt': updatedAt,
+    };
+    if (dxfBase64 != null) body['dxf'] = dxfBase64;
+    final r = await _send('PUT', _uri(cadcraftPath(cid)), body: body);
+    final p = _parse(r);
+    if ((p.env?['code'] as num?)?.toInt() == 409) return _conflictFrom(p.env);
+    _throwIfBad(p);
+    return PutOk(_dataRev(p.env, baseRev + 1));
+  }
+
+  /// `GET /project/:id/cadcraft`：拉取最新 CadCraft 桥接快照。
+  /// 不存在 → `null`（404）。CadCraft 不读写 collection `payload`。
+  Future<CadcraftSnapshot?> fetchCadcraft(String cid) async {
+    final r = await _get(_uri(cadcraftPath(cid)));
+    if (r.statusCode == 404) return null;
+    final p = _parse(r);
+    _throwIfBad(p);
+    final Object? data = p.env?['data'];
+    if (data is! Map) return null;
+    return CadcraftSnapshot.fromJson(
+        cid, Map<String, dynamic>.from(data));
   }
 
   /// `POST /project/:id/restore`：恢复到指定版本（生成新 rev）。

@@ -41,6 +41,56 @@ abstract class TokenStore {
   Future<void> deleteAccountToken(String accountId);
 }
 
+/// CadCraft 桥接 blob（`docs/cadcraft-link.md` §7.3）：服务端存
+/// `.ovimap.geojson` 文本（+ 可选 `.ovimap.dxf` base64），独立 rev 序列，
+/// **绝不**读写 collection `payload`（CadCraft 不碰工程快照）。
+class CadcraftBlob {
+  final String id;
+  final int rev;
+  final int updatedAt;
+  final String lastDeviceId;
+  final String lastDeviceName;
+
+  /// `.ovimap.geojson` 文本（主通道）。
+  final String geojson;
+
+  /// `.ovimap.dxf` 字节的 base64（可选；服务端不透明存储，原样回传）。
+  final String? dxf;
+
+  const CadcraftBlob({
+    required this.id,
+    required this.rev,
+    this.updatedAt = 0,
+    this.lastDeviceId = '',
+    this.lastDeviceName = '',
+    required this.geojson,
+    this.dxf,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'rev': rev,
+        'updatedAt': updatedAt,
+        'lastDeviceId': lastDeviceId,
+        'lastDeviceName': lastDeviceName,
+        'geojson': geojson,
+        if (dxf != null) 'dxf': dxf,
+      };
+
+  factory CadcraftBlob.fromJson(Map<String, dynamic> o) {
+    final dxf = o['dxf'];
+    return CadcraftBlob(
+      id: (o['id'] as String?) ?? '',
+      rev: (o['rev'] as num?)?.toInt() ?? 0,
+      updatedAt: (o['updatedAt'] as num?)?.toInt() ?? 0,
+      lastDeviceId: (o['lastDeviceId'] as String?) ?? '',
+      lastDeviceName: (o['lastDeviceName'] as String?) ?? '',
+      geojson: (o['geojson'] as String?) ?? '',
+      dxf: dxf is String && dxf.isNotEmpty ? dxf : null,
+    );
+  }
+}
+
 /// 服务端日志（token 必须先脱敏再打）。
 void serverLog(String message) {
   // ignore: avoid_print
@@ -370,6 +420,61 @@ class ServerStore {
         jsonEncode({...attempted.toJson(), 'serverRevAtConflict': serverRev}),
         flush: true);
     return name;
+  }
+
+  // ===================== CadCraft 桥接 =====================
+
+  /// CadCraft 桥接文件名：`<cid>.cadcraft-<rev>.json`（独立 rev 序列，
+  /// 落当天日期目录；命名刻意避开快照正则 `*.r<rev>.json`，不污染
+  /// `buildIndex` / `latestSnapshot` 的快照扫描）。
+  static String cadcraftFileName(String cid, int rev) =>
+      '$cid.cadcraft-$rev.json';
+
+  static RegExp _cadcraftNameRe(String cid) =>
+      RegExp('^${RegExp.escape(cid)}\\.cadcraft-(\\d+)\\.json\$');
+
+  /// 该账号某工程的 CadCraft blob 文件（跨日期目录）。
+  Future<List<File>> _cadcraftFiles(String accountId, String cid) async {
+    final root = await rootDir();
+    final acc = Directory('${root.path}/$accountId');
+    if (!acc.existsSync()) return [];
+    final re = _cadcraftNameRe(cid);
+    final out = <File>[];
+    await for (final e in acc.list()) {
+      if (e is! Directory) continue;
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(
+          e.path.split(Platform.pathSeparator).last)) {
+        continue;
+      }
+      await for (final f in e.list()) {
+        if (f is! File) continue;
+        if (re.hasMatch(f.path.split(Platform.pathSeparator).last)) {
+          out.add(f);
+        }
+      }
+    }
+    return out;
+  }
+
+  /// 取某工程最新的 CadCraft blob（跨日期取最大 rev）；不存在 → null。
+  Future<CadcraftBlob?> latestCadcraft(String accountId, String cid) async {
+    CadcraftBlob? best;
+    for (final f in await _cadcraftFiles(accountId, cid)) {
+      try {
+        final b = CadcraftBlob.fromJson(
+            Map<String, dynamic>.from(jsonDecode(await f.readAsString())));
+        if (b.id != cid) continue;
+        if (best == null || b.rev > best.rev) best = b;
+      } catch (_) {}
+    }
+    return best;
+  }
+
+  /// 写 CadCraft blob 到**当天**日期目录（每 rev 独立文件）。
+  Future<void> saveCadcraft(String accountId, CadcraftBlob b) async {
+    final dir = await todayDir(accountId);
+    final f = File('${dir.path}/${cadcraftFileName(b.id, b.rev)}');
+    await f.writeAsString(jsonEncode(b.toJson()), flush: true);
   }
 
   /// 列出某工程的冲突快照文件名（PC 端冲突合并入口用）。
