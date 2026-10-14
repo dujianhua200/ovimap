@@ -80,6 +80,24 @@ class CadcraftDxfImporter {
     return parse(text);
   }
 
+  /// 从字节导入：UTF-8 严格解码失败则按 GBK 解码（与 [parseBytes] 同口径），
+  /// 再走 [importDxf]。供文件选择器（`File.readAsBytes`）调用。
+  static CadcraftImportOutcome importDxfBytes(
+    List<int> bytes, {
+    required List<MapLabel> existing,
+  }) {
+    if (bytes.length > _maxDxfChars) {
+      throw const FormatException('DXF 文件超限（>64MB），拒绝导入');
+    }
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      text = gbk_bytes.decode(bytes);
+    }
+    return importDxf(text, existing: existing);
+  }
+
   /// 高层入口：解析 + 按 DXF 语义 upsert，一次返回新标签列表与报告。
   ///
   /// [existing] 为当前工程标签（不被修改）。
