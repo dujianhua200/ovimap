@@ -453,8 +453,13 @@ class BasemapFetcher {
   /// 为什么不用矩形包围盒：线路常是 L 形/斜向/折返的，包围盒会把离线路很远的
   /// 角落也框进来（用户反馈"导出的矢量还是太广"）。做线路设计要的是
   /// **沿轨迹附近 N 米**，所以按到折线的距离判定。
-  static double distToRouteM(List<MapLabel> labels, double lat, double lon) {
-    final segs = _routeSegments(labels);
+  static double distToRouteM(List<MapLabel> labels, double lat, double lon) =>
+      _distToSegsM(_routeSegments(labels), lat, lon);
+
+  /// 点到预计算折线段集的最短距离（米）；段集为空返回 0（与 [distToRouteM] 同口径）。
+  /// 裁剪链路每轮只算一次段集后反复调用本函数，避免每点重跑 [_routeSegments]。
+  static double _distToSegsM(
+      List<List<double>> segs, double lat, double lon) {
     if (segs.isEmpty) return 0;
     var best = double.infinity;
     for (final seg in segs) {
@@ -502,7 +507,8 @@ class BasemapFetcher {
   /// 周边要素（电力/水系）按**沿线路缓冲**裁剪，与道路同口径。
   static List<ExtraPoly> cropExtrasToRoute(
       List<ExtraPoly> items, List<MapLabel> labels, double rangeM) {
-    bool inside(double la, double lo) => distToRouteM(labels, la, lo) <= rangeM;
+    final segs = _routeSegments(labels);
+    bool inside(double la, double lo) => _distToSegsM(segs, la, lo) <= rangeM;
     final out = <ExtraPoly>[];
     for (final e in items) {
       var cur = <List<double>>[];
@@ -529,7 +535,8 @@ class BasemapFetcher {
   /// 道路按**到线路的距离**裁剪（缓冲带），保留落到带内的连续段，边界插值收口。
   static List<RoadPoly> cropRoadsToRoute(
       List<RoadPoly> items, List<MapLabel> labels, double rangeM) {
-    bool inside(double la, double lo) => distToRouteM(labels, la, lo) <= rangeM;
+    final segs = _routeSegments(labels);
+    bool inside(double la, double lo) => _distToSegsM(segs, la, lo) <= rangeM;
     final out = <RoadPoly>[];
     for (final r in items) {
       var cur = <List<double>>[];
@@ -666,10 +673,13 @@ class BasemapFetcher {
             refresh: refresh,
             endpoints: overpassEps,
             parse: OverpassClient.parseBuildings,
-            crop: (items) => items
-                .where((b) => b.outer.any(
-                    (p) => distToRouteM(labels, p[0], p[1]) <= rangeM))
-                .toList(),
+            crop: (items) {
+              final segs = _routeSegments(labels);
+              return items
+                  .where((b) => b.outer
+                      .any((p) => _distToSegsM(segs, p[0], p[1]) <= rangeM))
+                  .toList();
+            },
           )
         : Future.value(_LoadResult<BuildingPoly>(
             const DatasetReport(FetchState.failed, error: '在线建筑已关闭'),
@@ -683,9 +693,12 @@ class BasemapFetcher {
       refresh: refresh,
       endpoints: overpassEps,
       parse: OverpassClient.parsePlaces,
-      crop: (items) => items
-          .where((p) => distToRouteM(labels, p.lat, p.lon) <= rangeM)
-          .toList(),
+      crop: (items) {
+        final segs = _routeSegments(labels);
+        return items
+            .where((p) => _distToSegsM(segs, p.lat, p.lon) <= rangeM)
+            .toList();
+      },
     );
 
     final extrasF = includeExtras
@@ -937,10 +950,12 @@ bool _inBbox(double lat, double lon, List<double> bbox) =>
 
   /// 按**沿线路缓冲**（米）裁剪地名（纯函数，出口兜底用）。
   static List<PlaceFeature> cropPlacesToRoute(
-          List<PlaceFeature> places, List<MapLabel> labels, double rangeM) =>
-      places
-          .where((p) => distToRouteM(labels, p.lat, p.lon) <= rangeM)
-          .toList();
+      List<PlaceFeature> places, List<MapLabel> labels, double rangeM) {
+    final segs = _routeSegments(labels);
+    return places
+        .where((p) => _distToSegsM(segs, p.lat, p.lon) <= rangeM)
+        .toList();
+  }
 
   /// 合并 OSM 与天地图地名，按「名称相同 + 50m 内」去重（OSM 优先）。
   static List<PlaceFeature> _mergePlaces(
@@ -987,9 +1002,10 @@ bool _inBbox(double lat, double lon, List<double> bbox) =>
       return buildings;
     }
     // 沿线裁剪：只留外环任一点到线路 ≤ rangeM 的建筑（与 OSM 建筑同口径）。
+    final segs = _routeSegments(labels);
     final cropped = fbItems
         .where((b) =>
-            b.outer.any((p) => distToRouteM(labels, p[0], p[1]) <= rangeM))
+            b.outer.any((p) => _distToSegsM(segs, p[0], p[1]) <= rangeM))
         .toList();
     if (cropped.isEmpty) return buildings;
     if (buildings.items.isEmpty) {
@@ -1035,10 +1051,11 @@ bool _inBbox(double lat, double lon, List<double> bbox) =>
       final bundled = await BundledBasemap.instance;
       if (!bundled.loaded) return roads;
       // 内置道路按 bbox 查询，再按到线路距离裁剪
+      final segs = _routeSegments(labels);
       final bundledRoads = bundled
           .roadsIn(bbox[0], bbox[1], bbox[2], bbox[3])
-          .where((r) => r.pts
-              .any((p) => distToRouteM(labels, p[0], p[1]) <= rangeM))
+          .where((r) =>
+              r.pts.any((p) => _distToSegsM(segs, p[0], p[1]) <= rangeM))
           .toList();
       if (bundledRoads.isEmpty) return roads;
       // 合并去重：OSM 优先，内置只补缺
@@ -1074,9 +1091,10 @@ bool _inBbox(double lat, double lon, List<double> bbox) =>
       }
       final bundled = await BundledBasemap.instance;
       if (!bundled.loaded) return places;
+      final segs = _routeSegments(labels);
       final bundledPlaces = bundled
           .placesIn(bbox[0], bbox[1], bbox[2], bbox[3])
-          .where((p) => distToRouteM(labels, p.lat, p.lon) <= rangeM)
+          .where((p) => _distToSegsM(segs, p.lat, p.lon) <= rangeM)
           .toList();
       if (bundledPlaces.isEmpty) return places;
       final merged = BundledBasemap.mergePlaces(bundledPlaces, places.items);

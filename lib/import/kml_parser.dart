@@ -194,7 +194,6 @@ class KmlParser {
   }
 
   /// "lon,lat[,alt]" 序列（空格/换行分隔）→ [lat, lon] 列表，过滤非法与重复。
-  /// 与老 KmlImporter._parseCoords 同规则。
   static List<List<double>> _parseCoords(String raw) {
     final out = <List<double>>[];
     final seen = <String>{};

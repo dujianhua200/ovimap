@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ovimap/export/kml_import.dart';
+import 'package:ovimap/import/kml_parser.dart';
 import 'package:ovimap/models/map_label.dart';
 
 void main() {
@@ -28,19 +28,19 @@ void main() {
   </Document>
 </kml>
 ''';
-    final r = KmlImporter.parse(xml);
-    expect(r, isNotNull);
-    expect(r!.pointCount, 1);
-    expect(r.lineCount, 1);
+    final r = KmlParser.parse(xml);
+    expect(r.pointCount, 1);
+    final labels = r.units.expand((u) => u.labels).toList();
     // 1 个点 + 3 个线顶点
-    expect(r.labels.length, 4);
-    final pt = r.labels.first;
+    expect(labels.length, 4);
+    final pt = labels.first;
     expect(pt.name, '光交箱A');
     expect(pt.lat, closeTo(32.1301, 1e-6));
     expect(pt.lon, closeTo(114.0814, 1e-6));
-    // 线要素：首顶点带名称、同一 lineGroupId
-    final linePts = r.labels.skip(1).toList();
+    // 线要素：首顶点带名称、同一 lineGroupId（共 1 条线）
+    final linePts = labels.skip(1).toList();
     expect(linePts.length, 3);
+    expect(linePts.map((l) => l.lineGroupId).toSet().length, 1);
     expect(linePts[0].lineGroupId, isNotEmpty);
     expect(linePts[0].lineGroupId, linePts[2].lineGroupId);
     expect(linePts[0].name, '老杆路');
@@ -53,15 +53,14 @@ void main() {
 <Placemark><name><![CDATA[<b>大楼</b>分支]]></name>
 <Point><coordinates>abc,def 114.5,32.5 999,32.5 114.5,32.5</coordinates></Point></Placemark>
 ''';
-    final r = KmlImporter.parse(xml);
-    expect(r, isNotNull);
-    expect(r!.pointCount, 1);
-    expect(r.labels.first.name, '<b>大楼</b>分支');
+    final r = KmlParser.parse(xml);
+    expect(r.pointCount, 1);
+    expect(r.units.first.labels.first.name, '<b>大楼</b>分支');
   });
 
-  test('KML 解析：空内容返回 null', () {
-    expect(KmlImporter.parse('<kml><Document/></kml>'), isNull);
-    expect(KmlImporter.parse('不是KML'), isNull);
+  test('KML 解析：空内容返回空结果', () {
+    expect(KmlParser.parse('<kml><Document/></kml>').isEmpty, isTrue);
+    expect(KmlParser.parse('不是KML').isEmpty, isTrue);
   });
 
   test('快照撤销：MapLabel JSON 往返无损', () {
