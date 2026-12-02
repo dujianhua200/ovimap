@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:math' as math;
 
+import '../geo/geo_util.dart';
 import '../models/map_label.dart';
 import '../services/store.dart';
 /// 谷歌地球 KML 导出：折线 + 标签点 + 每段距离。
@@ -44,7 +44,7 @@ class KmlExporter {
         for (var k = 1; k < chain.length; k++) {
           final a = chain[k - 1];
           final b = chain[k];
-          final d = b.distanceM ?? _haversine(a.lat, a.lon, b.lat, b.lon);
+          final d = b.distanceM ?? GeoUtil.haversine(a.lat, a.lon, b.lat, b.lon);
           final mLat = (a.lat + b.lat) / 2;
           final mLon = (a.lon + b.lon) / 2;
           sb.write('  <Placemark>\n');
@@ -106,16 +106,6 @@ class KmlExporter {
     sb.write('      </coordinates>\n');
     sb.write('    </LineString>\n');
     sb.write('  </Placemark>\n');
-  }
-
-  static double _haversine(double la1, double lo1, double la2, double lo2) {
-    const r = 6371000.0;
-    final dLat = math.pi * (la2 - la1) / 180;
-    final dLon = math.pi * (lo2 - lo1) / 180;
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(math.pi * la1 / 180) * math.cos(math.pi * la2 / 180) *
-            math.sin(dLon / 2) * math.sin(dLon / 2);
-    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
   static String _formatDist(double m) {

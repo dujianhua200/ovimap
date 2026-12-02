@@ -10,7 +10,6 @@ import '../geo/geo_util.dart';
 import '../geo/route_layout.dart';
 import '../geo/route_segments.dart';
 import '../export/basemap_file_import.dart';
-import '../export/kml_import.dart';
 import '../models/diff_report.dart';
 import '../models/fiber_link.dart';
 import '../models/label_type.dart';
@@ -1777,22 +1776,6 @@ class AppState extends ChangeNotifier {
     _saveDraft();
     notifyListeners();
     return toAdd.length;
-  }
-
-  /// 把 KML 文本导入当前草稿（奥维式双向：吃进别人给的 KML）。
-  /// 返回 null=解析失败/无有效要素；否则返回 "X 点 · Y 条线"。
-  String? importKmlText(String xml) {
-    final r = KmlImporter.parse(xml);
-    if (r == null) return null;
-    pushUndoSnapshot();
-    final base = labels.length;
-    for (var i = 0; i < r.labels.length; i++) {
-      r.labels[i].seq = base + i + 1;
-    }
-    labels.addAll(r.labels);
-    _saveDraft();
-    notifyListeners();
-    return '${r.pointCount} 点 · ${r.lineCount} 条线';
   }
 
   /// 公共合并逻辑：把来源箱体并入目标点列表。

@@ -58,9 +58,6 @@ const Color kGreen = TokC.ok;
 const Color kTextMain = TokC.textMainConst;
 const Color kTextSub = TokC.textSubConst;
 
-/// 常驻侧栏底色（不透明，避免侧栏透出地图）。
-const Color kPanelSolidBg = TokC.panelSolid;
-
 /// 浮起卡片 / 列表项底色。
 const Color kCardBg = TokC.card;
 
@@ -2401,56 +2398,6 @@ void _copyToClipboard(String text) {
   Clipboard.setData(ClipboardData(text: text));
 }
 
-/// KML 导入（奥维式双向闭环）：粘贴 KML 全文或从剪贴板读取，
-/// 解析预览确认后导入当前草稿；误导入可用「撤销」一键回退。
-Future<void> showKmlImportDialog(BuildContext context, AppState st) async {
-  final ctl = TextEditingController();
-  await showDarkDialog(
-    context,
-    title: '导入 KML 到当前项目',
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-            '支持 .kml 文本（Point 单点 / LineString 连线）；KMZ 为 zip 包，请先解压出 .kml 再导。坐标按 WGS-84 处理。',
-            style: TextStyle(color: kTextSub, fontSize: 11)),
-        const SizedBox(height: 8),
-        TextField(
-          controller: ctl,
-          maxLines: 6,
-          style: const TextStyle(
-              color: kTextMain, fontSize: 11, fontFamily: 'monospace'),
-          decoration: dec('粘贴 KML 全文，或点下方「读取剪贴板」'),
-        ),
-      ],
-    ),
-    actions: [
-      darkTextBtn('读取剪贴板', () async {
-        final data = await Clipboard.getData('text/plain');
-        final t = data?.text ?? '';
-        if (t.trim().isEmpty) {
-          if (context.mounted) toast(context, '剪贴板为空');
-          return;
-        }
-        ctl.text = t;
-        if (context.mounted) toast(context, '已读入剪贴板内容，点「解析并导入」');
-      }),
-      darkTextBtn('取消', () => Navigator.pop(context), color: kTextSub),
-      darkTextBtn('解析并导入', () {
-        if (ctl.text.trim().isEmpty) {
-          toast(context, '请先粘贴 KML 文本');
-          return;
-        }
-        final summary = st.importKmlText(ctl.text);
-        Navigator.pop(context);
-        toast(context,
-            summary == null ? '解析失败：未找到有效的 KML 要素' : '已导入 $summary（可点「撤销」回退）');
-      }),
-    ],
-  );
-}
-
 /// 导入对象文件（KML/KMZ/奥维）→ 收藏夹树（落点 B：保留文件夹层级）。
 ///
 /// 两条入口最终都走**同一条新链路**：
@@ -2461,8 +2408,6 @@ Future<void> showKmlImportDialog(BuildContext context, AppState st) async {
 /// - 「从文件选择…」用系统文件选择器（`file_picker`，SAF，无需存储权限），
 ///   用户取消静默返回；
 /// - 「粘贴/剪贴板」保留（小样本调试用），粘贴内容按 `.kml` 解析。
-///
-/// 老 [showKmlImportDialog] 保留（历史入口）；菜单统一走本函数。
 Future<void> showImportDialog(BuildContext context, AppState st) async {
   final ctl = TextEditingController();
 
@@ -3119,7 +3064,7 @@ Future<void> showCadcraftRealtimeDialog(
 /// - 「从文件选择…」用系统文件选择器（`file_picker`）直接选本地 `.geojson/.json`，
 ///   适合大文件（如整市十余 MB 底图）——粘贴方式对这类文件不现实；
 ///   SAF 走系统选择器**不需要任何存储权限**（Android 11+ 分区存储友好）。
-/// - 「粘贴/剪贴板」沿用既有零依赖交互（同 [showKmlImportDialog]），小样本/快速调试更方便。
+/// - 「粘贴/剪贴板」沿用既有零依赖交互，小样本/快速调试更方便。
 ///
 /// 两条入口最终都走**同一条落盘路径**（[GeoJsonImporter.parse] → [LocalBasemapStore.save]），
 /// 口径完全一致。

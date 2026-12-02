@@ -360,7 +360,7 @@ class DxfExporter {
             math.pi;
         if (angle > 90 || angle < -90) angle += 180;
         final segmentDistance =
-            b.distanceM ?? _haversine(a.lat, a.lon, b.lat, b.lon);
+            b.distanceM ?? GeoUtil.haversine(a.lat, a.lon, b.lat, b.lon);
         // 改造工程量统计：新增/拆除分别累计，原有不计入
         if (b.reno == RenoState.added) {
           renoNewLenM += segmentDistance;
@@ -591,7 +591,7 @@ class DxfExporter {
           cores: cores,
           cableModel: model.trim(),
           layMethod: lay,
-          lengthM: _haversine(parent.lat, parent.lon, l.lat, l.lon),
+          lengthM: GeoUtil.haversine(parent.lat, parent.lon, l.lat, l.lon),
           reno: l.reno,
         ));
       }
@@ -1122,7 +1122,7 @@ class DxfExporter {
       final len = math.sqrt(dx * dx + dy * dy);
       var angle = len > 1e-6 ? math.atan2(dy, dx) * 180 / math.pi : 0.0;
       if (angle > 90 || angle < -90) angle += 180;
-      final dist = _haversine(p.src.lat, p.src.lon, n.src.lat, n.src.lon);
+      final dist = GeoUtil.haversine(p.src.lat, p.src.lon, n.src.lat, n.src.lon);
       final mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
       // 距离放线上方，光缆型号放线下方
       _text(c, 'PeiXianTu', mx, my + 1.2, 2.5, dist.toStringAsFixed(1),
@@ -1270,17 +1270,6 @@ class DxfExporter {
   }
 
   // ---- 通用 ----
-
-  static double _haversine(double la1, double lo1, double la2, double lo2) {
-    const r = 6371000.0;
-    double rad(double d) => d * math.pi / 180;
-    final dLat = rad(la2 - la1);
-    final dLon = rad(lo2 - lo1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(rad(la1)) * math.cos(rad(la2)) *
-            math.sin(dLon / 2) * math.sin(dLon / 2);
-    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-  }
 
   /// DXF 段标注的距离数字：**不带单位**（图纸单位由图层设定，即米）。
   ///

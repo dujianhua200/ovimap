@@ -26,10 +26,6 @@ const String kPathIndex = '/index';
 const String kPathPair = '/pair';
 const String kPathWs = '/ws';
 
-String projectPath(String cid) => '/project/$cid';
-String projectHistoryPath(String cid) => '/project/$cid/history';
-String projectRestorePath(String cid) => '/project/$cid/restore';
-
 /// CadCraft 桥接端点（`docs/cadcraft-link.md` §7.3，Phase 1.5）：
 /// `PUT/GET /project/:id/cadcraft`，与现有端点同鉴权、同信封、同 `baseRev`。
 String cadcraftPath(String cid) => '/project/$cid/cadcraft';
@@ -96,9 +92,6 @@ const int kPhotoChunkSize = 256 * 1024;
 const Duration kUploadSessionTtl = Duration(hours: 24);
 
 // ---- 服务端磁盘布局 ----
-
-/// 服务端数据根（相对 AppData）。
-const String kServerDataDirName = 'ovimap-sync';
 
 /// 账号清单文件名。
 const String kAccountsFileName = 'accounts.json';

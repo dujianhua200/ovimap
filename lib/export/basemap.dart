@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
+import '../geo/geo_util.dart';
 import '../models/map_label.dart';
 import '../services/amap.dart';
 import '../services/store.dart';
@@ -948,7 +949,8 @@ bool _inBbox(double lat, double lon, List<double> bbox) =>
     for (final p in extra) {
       var dup = false;
       for (final q in out) {
-        if (q.name == p.name && _haversineM(p.lat, p.lon, q.lat, q.lon) < 50) {
+        if (q.name == p.name &&
+            GeoUtil.haversine(p.lat, p.lon, q.lat, q.lon) < 50) {
           dup = true;
           break;
         }
@@ -956,19 +958,6 @@ bool _inBbox(double lat, double lon, List<double> bbox) =>
       if (!dup) out.add(p);
     }
     return out;
-  }
-
-  static double _haversineM(double la1, double lo1, double la2, double lo2) {
-    const r = 6371000.0;
-    double rad(double d) => d * math.pi / 180;
-    final dLat = rad(la2 - la1);
-    final dLon = rad(lo2 - lo1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(rad(la1)) *
-            math.cos(rad(la2)) *
-            math.sin(dLon / 2) *
-            math.sin(dLon / 2);
-    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
   /// 建筑兜底：OSM 为空或过少时，用本地兜底包按 [bbox] 补建筑。

@@ -14,8 +14,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'basemap.dart';
 import 'overpass.dart';
 
-/// 内置道路/地名包版本（与 asset 文件对应）。
-const int kBundledRoadsVersion = 1;
 const String kBundledRoadsAsset = 'assets/buildings/xinyang_roads.geojson.gz';
 const String kBundledPlacesAsset = 'assets/buildings/xinyang_places.geojson.gz';
 
