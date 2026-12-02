@@ -20,6 +20,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import '../sync_models.dart';
 import '../sync_protocol.dart';
 import '../../services/app_paths.dart';
 
@@ -174,6 +175,10 @@ class ServerSnapshot {
 /// [now] 可注入（测试跨天归档用）；默认 `DateTime.now`。
 class ServerStore {
   ServerStore({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  /// 每工程快照保留数（超出按 [revsToPrune] 判据清理最旧的，
+  /// 与 Worker 的 RETENTION 同口径）。
+  static const int kSnapshotKeep = 20;
 
   final DateTime Function() _now;
 
@@ -359,10 +364,37 @@ class ServerStore {
   }
 
   /// 写快照到**当天**日期目录（PUT / DELETE / restore 统一入口）。
+  ///
+  /// 落盘后按 [kSnapshotKeep] 清理该工程超出保留数的最旧快照
+  /// （判据 [revsToPrune]，与 Worker 同语义）；清理失败不影响落盘本身。
   Future<void> saveSnapshot(String accountId, ServerSnapshot s) async {
     final dir = await todayDir(accountId);
     final f = File('${dir.path}/${snapshotFileName(s.id, s.rev)}');
     await f.writeAsString(jsonEncode(s.toJson()), flush: true);
+    await _pruneSnapshots(accountId, s.id, keepRev: s.rev);
+  }
+
+  /// 清理某工程超出保留数的最旧快照（跨日期目录）；[keepRev] 为刚落盘的
+  /// 当前 rev，防御性跳过，绝不误删。
+  Future<void> _pruneSnapshots(String accountId, String cid,
+      {required int keepRev}) async {
+    try {
+      final files = await _snapshotFiles(accountId);
+      final byRev = <int, File>{};
+      for (final f in files) {
+        if (!_belongsTo(f, cid)) continue;
+        final m = _snapshotNameRe
+            .firstMatch(f.path.split(Platform.pathSeparator).last);
+        final rev = int.tryParse(m?.group(2) ?? '');
+        if (rev != null) byRev[rev] = f;
+      }
+      for (final rev in revsToPrune(byRev.keys.toList(), kSnapshotKeep)) {
+        if (rev == keepRev) continue;
+        try {
+          await byRev[rev]?.delete();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   /// 全量索引：合并该账号所有日期目录，去重取最大 rev（deleted 照常返回，

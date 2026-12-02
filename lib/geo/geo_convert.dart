@@ -17,7 +17,7 @@ class GeoConvert {
 
   /// WGS-84 -> GCJ-02，返回 [lat, lon]。中国境外不做偏移。
   static List<double> wgs84ToGcj02(double lat, double lon) {
-    if (_outOfChina(lat, lon)) return [lat, lon];
+    if (outOfChina(lat, lon)) return [lat, lon];
     var dLat = _transformLat(lon - 105.0, lat - 35.0);
     var dLon = _transformLon(lon - 105.0, lat - 35.0);
     final radLat = lat / 180.0 * _pi;
@@ -31,7 +31,7 @@ class GeoConvert {
 
   /// GCJ-02 -> WGS-84（迭代反算，误差 < 1e-6 度，约厘米级）。
   static List<double> gcj02ToWgs84(double lat, double lon) {
-    if (_outOfChina(lat, lon)) return [lat, lon];
+    if (outOfChina(lat, lon)) return [lat, lon];
     var wLat = lat, wLon = lon;
     for (var i = 0; i < 10; i++) {
       final g = wgs84ToGcj02(wLat, wLon);
@@ -109,7 +109,8 @@ class GeoConvert {
     }
   }
 
-  static bool _outOfChina(double lat, double lon) =>
+  /// 是否在中国境外（境外不做 GCJ 偏移，原样返回）；GCJ-02 惯用粗略矩形判定。
+  static bool outOfChina(double lat, double lon) =>
       lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271;
 
   static double _transformLat(double x, double y) {

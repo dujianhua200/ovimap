@@ -13,7 +13,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:ovimap/export/basemap.dart';
-import 'package:ovimap/geo/gcj02.dart';
+import 'package:ovimap/geo/geo_convert.dart';
 import 'package:ovimap/models/map_label.dart';
 import 'package:ovimap/services/amap.dart';
 
@@ -32,7 +32,7 @@ List<double> _expectedGcjCover(List<double> bbox) {
   ];
   var latMin = 90.0, latMax = -90.0, lonMin = 180.0, lonMax = -180.0;
   for (final c in corners) {
-    final p = Gcj02Converter.wgs84ToGcj02(c[0], c[1]);
+    final p = GeoConvert.wgs84ToGcj02(c[0], c[1]);
     if (p[0] < latMin) latMin = p[0];
     if (p[0] > latMax) latMax = p[0];
     if (p[1] < lonMin) lonMin = p[1];

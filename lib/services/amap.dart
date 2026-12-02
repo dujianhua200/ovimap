@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../geo/gcj02.dart';
+import '../geo/geo_convert.dart';
 import 'tianditu.dart';
 
 /// 内置高德 Web 服务 key（单一来源；`AppState.builtinAmapKey` 引用本常量）。
@@ -16,7 +16,7 @@ const String kBuiltinAmapKey = '';
 ///
 /// 与 [TiandituClient] 同口径：
 /// - 返回 [SearchResult]（点：name / address / lat / lon），便于搜索源互换；
-/// - 高德返回坐标为 **GCJ-02**，出口统一过 `Gcj02Converter.gcj02ToWgs84`
+/// - 高德返回坐标为 **GCJ-02**，出口统一过 `GeoConvert.gcj02ToWgs84`
 ///   转为 WGS-84（可用 [convertGcj] 关闭以对照原始返回）。
 ///
 /// 接口：
@@ -74,7 +74,7 @@ class AmapClient {
     // 高德 location 参数顺序为 "经度,纬度"；基准点为 WGS-84，高德按 GCJ-02 计算距离，
     // 故先把基准点正向加密为 GCJ-02（同城量级偏差不影响排序结果）。
     if (nearLat != null && nearLon != null) {
-      final gcj = Gcj02Converter.wgs84ToGcj02(nearLat, nearLon);
+      final gcj = GeoConvert.wgs84ToGcj02(nearLat, nearLon);
       params['location'] = '${gcj[1]},${gcj[0]}';
       params['sortrule'] = 'distance';
     }
@@ -93,7 +93,7 @@ class AmapClient {
   /// **坐标系（关键修复）**：高德按 **GCJ-02** 解读 `polygon` 顶点，而 [bbox] 是
   /// WGS-84。若直接拿 WGS 值拼串，检索区会整体偏移（实测约 600m）——**漏掉框内
   /// 东北侧名字、多收西南侧约 600m 外的名字**。故在 [convertGcj] 为 true 时，先把
-  /// bbox 的**四个角点分别** `Gcj02Converter.wgs84ToGcj02`（经纬偏移随位置缓慢变化，
+  /// bbox 的**四个角点分别** `GeoConvert.wgs84ToGcj02`（经纬偏移随位置缓慢变化，
   /// 四角独立转换、取分量极值构成覆盖框，不做两点外推），再拼
   /// 「左下(lng,lat)|右上(lng,lat)」两个顶点。
   /// [convertGcj] 为 false 时保持 WGS 原值（"原样返回"语义，用于对照/测试）。
@@ -116,7 +116,7 @@ class AmapClient {
     var latMinG = 90.0, latMaxG = -90.0, lonMinG = 180.0, lonMaxG = -180.0;
     for (final c in corners) {
       final p = convertGcj
-          ? Gcj02Converter.wgs84ToGcj02(c[0], c[1])
+          ? GeoConvert.wgs84ToGcj02(c[0], c[1])
           : [c[0], c[1]];
       if (p[0] < latMinG) latMinG = p[0];
       if (p[0] > latMaxG) latMaxG = p[0];
@@ -159,7 +159,7 @@ class AmapClient {
       final name = (p['name'] as String?)?.trim() ?? '';
       if (name.isEmpty) continue;
       // 高德返回 GCJ-02；出口统一纠偏为 WGS-84（app 内存储同系）。
-      final wgs = convertGcj ? Gcj02Converter.gcj02ToWgs84(ll[0], ll[1]) : ll;
+      final wgs = convertGcj ? GeoConvert.gcj02ToWgs84(ll[0], ll[1]) : ll;
       out.add(SearchResult(
         name: name,
         address: (p['address'] as String?)?.trim() ?? '',

@@ -20,7 +20,7 @@ import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
 import 'package:ovimap/export/overpass.dart';
-import 'package:ovimap/geo/gcj02.dart';
+import 'package:ovimap/geo/geo_convert.dart';
 import 'package:ovimap/models/map_label.dart';
 import 'package:ovimap/services/amap.dart';
 import 'package:ovimap/services/search.dart';
@@ -864,7 +864,7 @@ void main() {
       }
       // ④ SDK 转换器与 QA 参考实现完全一致（排除参考实现自身写错）
       for (final p in gcjExamples) {
-        final sdk = Gcj02Converter.gcj02ToWgs84(
+        final sdk = GeoConvert.gcj02ToWgs84(
             double.parse(p[1]), double.parse(p[0]));
         final re = QaGcjRef.encrypt(sdk[0], sdk[1]);
         expect(qaDistM(double.parse(p[1]), double.parse(p[0]), re[0], re[1]),
@@ -959,7 +959,7 @@ void main() {
       final lng = double.parse(parts[0]);
       final lat = double.parse(parts[1]);
       // 基准点应先正向加密为 GCJ 再传给高德
-      final expectGcj = Gcj02Converter.wgs84ToGcj02(32.1264, 114.0913);
+      final expectGcj = GeoConvert.wgs84ToGcj02(32.1264, 114.0913);
       expect(lat, closeTo(expectGcj[0], 1e-9));
       expect(lng, closeTo(expectGcj[1], 1e-9));
       // 且确实是 GCJ（已偏移）

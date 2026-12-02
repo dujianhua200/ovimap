@@ -1,4 +1,4 @@
-import '../geo/gcj02.dart';
+import '../geo/geo_convert.dart';
 import '../models/map_label.dart';
 
 /// 导入要素归属的文件夹路径（KML `<Folder>` 嵌套层级）。
@@ -80,8 +80,8 @@ class ImportParseResult {
 /// 返回 [lat, lon]。
 List<double> importToWgs84(double lat, double lon, {required bool isGcj02}) {
   if (!isGcj02) return [lat, lon];
-  if (Gcj02Converter.outOfChina(lat, lon)) return [lat, lon];
-  return Gcj02Converter.gcj02ToWgs84(lat, lon);
+  if (GeoConvert.outOfChina(lat, lon)) return [lat, lon];
+  return GeoConvert.gcj02ToWgs84(lat, lon);
 }
 
 /// 文件名去扩展名（'abc.ovkml' → 'abc'）。

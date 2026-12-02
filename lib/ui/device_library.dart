@@ -1,9 +1,8 @@
-/// 设备模板库 UI（Phase 4）：13 类设备模板选择器 + 智能编号 + 批量改号。
+/// 设备模板库 UI（Phase 4）：13 类设备模板选择器 + 智能编号。
 ///
 /// - [showDeviceTemplatePicker]：从地图"添加设备"时弹出的模板选择器；
 /// - [createDeviceFromTemplate]：按模板创建 MapLabel（typeId 映射到最近的
-///   LabelType 以便渲染，原始分类 id 存入 extra['deviceCategory']）；
-/// - [renumberDevices]：批量改号（按类型前缀重新编号）。
+///   LabelType 以便渲染，原始分类 id 存入 extra['deviceCategory']）。
 library;
 
 import 'package:flutter/material.dart';
@@ -144,54 +143,4 @@ MapLabel createDeviceFromTemplate({
     name: name,
     extra: {'deviceCategory': category.typeId},
   );
-}
-
-/// 取设备的编号前缀：优先 extra 中的原始分类，否则按 typeId 直查。
-String deviceNoPrefix(MapLabel l) {
-  final catId = l.extra?['deviceCategory'] as String?;
-  final cat = catId != null ? findCategory(catId) : null;
-  if (cat != null) return cat.noPrefix;
-  return findCategory(l.typeId)?.noPrefix ?? 'SB';
-}
-
-/// 批量改号：[selectedIds] 中的设备按各自类型前缀重新编号。
-///
-/// 编号避开未选中设备的已有名称；选中设备按 id 排序后依次编号，
-/// 保证结果确定、可单测。直接修改 [all] 中对应 MapLabel 的 name。
-void renumberDevices(List<MapLabel> all, Set<String> selectedIds) {
-  if (selectedIds.isEmpty) return;
-  final used = {
-    for (final l in all)
-      if (!selectedIds.contains(l.id) && l.name.trim().isNotEmpty)
-        l.name.trim()
-  };
-  final selected = [for (final l in all) if (selectedIds.contains(l.id)) l]
-    ..sort((a, b) => a.id.compareTo(b.id));
-  for (final l in selected) {
-    final no = nextDeviceNo(deviceNoPrefix(l), used);
-    l.name = no;
-    used.add(no);
-  }
-}
-
-/// 批量改号确认对话框。返回 true 表示确认执行。
-Future<bool> showBatchRenumberConfirm(BuildContext context, int count) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (_) => AlertDialog(
-      title: const Text('批量改号'),
-      content: Text('将 $count 个选中设备按类型重新编号（如 GX-01、FH-01）？\n原有自定义编号将被覆盖。'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('重新编号'),
-        ),
-      ],
-    ),
-  );
-  return ok == true;
 }

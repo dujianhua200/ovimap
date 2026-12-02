@@ -16,7 +16,7 @@ import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
 import 'package:ovimap/export/overpass.dart';
-import 'package:ovimap/geo/gcj02.dart';
+import 'package:ovimap/geo/geo_convert.dart';
 import 'package:ovimap/models/map_label.dart';
 import 'package:ovimap/services/amap.dart';
 import 'package:ovimap/services/tianditu.dart';
@@ -80,8 +80,8 @@ String _amapBody(List<(String, double, double)> pts) => jsonEncode({
 /// 把 WGS 坐标编码为 GCJ-02（模拟高德/天地图服务端真实返回）。
 List<(String, double, double)> _asGcj(List<(String, double, double)> wgs) => [
       for (final p in wgs)
-        (p.$1, Gcj02Converter.wgs84ToGcj02(p.$2, p.$3)[0],
-            Gcj02Converter.wgs84ToGcj02(p.$2, p.$3)[1]),
+        (p.$1, GeoConvert.wgs84ToGcj02(p.$2, p.$3)[0],
+            GeoConvert.wgs84ToGcj02(p.$2, p.$3)[1]),
     ];
 
 Future<http.Response> _emptyOverpass(Uri url, {Map<String, String>? headers}) async =>
@@ -346,7 +346,7 @@ void main() {
       ];
       var latMin = 90.0, latMax = -90.0, lonMin = 180.0, lonMax = -180.0;
       for (final c in corners) {
-        final g = Gcj02Converter.wgs84ToGcj02(c.$1, c.$2);
+        final g = GeoConvert.wgs84ToGcj02(c.$1, c.$2);
         latMin = math.min(latMin, g[0]);
         latMax = math.max(latMax, g[0]);
         lonMin = math.min(lonMin, g[1]);

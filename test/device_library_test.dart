@@ -1,4 +1,4 @@
-/// Phase 4 设备模板库测试：模板创建、智能编号、批量改号、选择器。
+/// Phase 4 设备模板库测试：模板创建、智能编号、选择器。
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ovimap/models/device_category.dart';
@@ -49,49 +49,6 @@ void main() {
     });
   });
 
-  group('deviceNoPrefix', () {
-    test('从 extra 取原始分类前缀', () {
-      final cat = findCategory('fdcab')!;
-      final l = createDeviceFromTemplate(
-          category: cat, lat: 32.0, lon: 114.0);
-      expect(deviceNoPrefix(l), 'FH');
-    });
-
-    test('无 extra 时回退', () {
-      final l = MapLabel(typeId: 'pipe', name: 'x');
-      expect(deviceNoPrefix(l), isNotEmpty);
-    });
-  });
-
-  group('renumberDevices', () {
-    test('按类型重新编号并避开未选中', () {
-      final mcab = findCategory('mcab')!;
-      final fdcab = findCategory('fdcab')!;
-      final a = createDeviceFromTemplate(
-          category: mcab, lat: 32, lon: 114, customName: '老名字A');
-      final b = createDeviceFromTemplate(
-          category: mcab, lat: 32, lon: 114, customName: '老名字B');
-      final c = createDeviceFromTemplate(
-          category: fdcab, lat: 32, lon: 114, customName: '老名字C');
-      final keep = MapLabel(
-          id: 'keep-1', typeId: 'crossbox', name: 'GX-01'); // 未选中，占位
-      final all = [a, b, c, keep];
-
-      renumberDevices(all, {a.id, b.id, c.id});
-
-      // GX-01 被占用 → a/b 从 GX-02 起；c 为 FH-01
-      final names = {a.name, b.name, c.name};
-      expect(names, {'GX-02', 'GX-03', 'FH-01'});
-      expect(keep.name, 'GX-01'); // 未选中不受影响
-    });
-
-    test('空选择不做任何事', () {
-      final l = MapLabel(typeId: 'crossbox', name: 'KEEP');
-      renumberDevices([l], {});
-      expect(l.name, 'KEEP');
-    });
-  });
-
   group('showDeviceTemplatePicker widget', () {
     testWidgets('选择模板返回分类', (tester) async {
       DeviceCategory? picked;
@@ -121,24 +78,4 @@ void main() {
     });
   });
 
-  group('showBatchRenumberConfirm widget', () {
-    testWidgets('确认返回 true', (tester) async {
-      var result = false;
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (ctx) => ElevatedButton(
-            onPressed: () async {
-              result = await showBatchRenumberConfirm(ctx, 3);
-            },
-            child: const Text('open'),
-          ),
-        ),
-      ));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('重新编号'));
-      await tester.pumpAndSettle();
-      expect(result, true);
-    });
-  });
 }

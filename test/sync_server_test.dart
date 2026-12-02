@@ -554,6 +554,79 @@ void main() {
     });
   });
 
+  group('快照保留（revsToPrune 接线）', () {
+    test('写 25 版只留最近 20 版，当前 rev 不误删，他工程不受影响',
+        () async {
+      final tmp = await Directory.systemTemp.createTemp('sync_prune_test_');
+      AppPaths.setBaseForTest(tmp);
+      addTearDown(() async {
+        AppPaths.clearForTest();
+        if (tmp.existsSync()) await tmp.delete(recursive: true);
+      });
+      final store = ServerStore(now: () => DateTime(2026, 10, 11, 10, 0, 0));
+      const acc = 'acc-prune';
+      ServerSnapshot snap(String cid, int rev) => ServerSnapshot(
+            id: cid,
+            rev: rev,
+            updatedAt: rev,
+            meta: const {'name': '保留测试', 'kind': 'label', 'count': 1},
+            payload: '{"rev":$rev}',
+          );
+
+      for (var rev = 1; rev <= 25; rev++) {
+        await store.saveSnapshot(acc, snap('c1', rev));
+      }
+      for (var rev = 1; rev <= 3; rev++) {
+        await store.saveSnapshot(acc, snap('c2', rev));
+      }
+
+      // c1：只剩最近 20 版（r6..r25），最旧 5 版文件已清。
+      final hist = await store.history(acc, 'c1');
+      expect(hist, hasLength(ServerStore.kSnapshotKeep));
+      expect(hist.first['rev'], 25);
+      expect(hist.last['rev'], 6);
+      final dayDir = Directory('${tmp.path}/ovimap-sync/$acc/2026-10-11');
+      for (var rev = 1; rev <= 5; rev++) {
+        expect(
+            File('${dayDir.path}/c1.r$rev.json').existsSync(), isFalse,
+            reason: 'r$rev 应被清理');
+      }
+      for (var rev = 6; rev <= 25; rev++) {
+        expect(File('${dayDir.path}/c1.r$rev.json').existsSync(), isTrue,
+            reason: 'r$rev 应保留');
+      }
+
+      // 当前 rev（最新）未被误删，latest 仍为 25。
+      final latest = await store.latestSnapshot(acc, 'c1');
+      expect(latest, isNotNull);
+      expect(latest!.rev, 25);
+      expect(await store.snapshotOfRev(acc, 'c1', 25), isNotNull);
+      expect(await store.snapshotOfRev(acc, 'c1', 1), isNull);
+
+      // 他工程 3 版全保留。
+      expect(await store.history(acc, 'c2'), hasLength(3));
+    });
+
+    test('未超保留数时不清理', () async {
+      final tmp = await Directory.systemTemp.createTemp('sync_prune_test2_');
+      AppPaths.setBaseForTest(tmp);
+      addTearDown(() async {
+        AppPaths.clearForTest();
+        if (tmp.existsSync()) await tmp.delete(recursive: true);
+      });
+      final store = ServerStore(now: () => DateTime(2026, 10, 11, 10, 0, 0));
+      for (var rev = 1; rev <= ServerStore.kSnapshotKeep; rev++) {
+        await store.saveSnapshot(
+            'acc2',
+            ServerSnapshot(
+                id: 'c1', rev: rev, updatedAt: rev, payload: '{}'));
+      }
+      expect(await store.history('acc2', 'c1'),
+          hasLength(ServerStore.kSnapshotKeep));
+      expect(await store.snapshotOfRev('acc2', 'c1', 1), isNotNull);
+    });
+  });
+
   group('UDP 发现报文', () {
     test('beaconMessage ↔ parseBeacon 往返；非法报文 → null', () {
       final beacon =

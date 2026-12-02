@@ -19,7 +19,7 @@ import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
 import 'package:ovimap/export/overpass.dart';
-import 'package:ovimap/geo/gcj02.dart';
+import 'package:ovimap/geo/geo_convert.dart';
 import 'package:ovimap/models/map_label.dart';
 import 'package:ovimap/services/amap.dart';
 import 'package:ovimap/services/search.dart';
@@ -683,7 +683,7 @@ void main() {
 
     test('GCJ-02 → WGS-84：返回坐标纠偏（与 tianditu 同口径）', () async {
       const wgsLat = 32.1, wgsLon = 114.08;
-      final gcj = Gcj02Converter.wgs84ToGcj02(wgsLat, wgsLon);
+      final gcj = GeoConvert.wgs84ToGcj02(wgsLat, wgsLon);
       AmapClient.httpGetOverride = (uri) async => _ok(jsonEncode({
             'status': '1',
             'info': 'OK',
@@ -838,9 +838,9 @@ void main() {
 
     test('结果按距基准点升序（高德 sortrule + 本地 sortByDistance 双保险）',
         () async {
-      final near = Gcj02Converter.wgs84ToGcj02(32.1, 114.08);
+      final near = GeoConvert.wgs84ToGcj02(32.1, 114.08);
       String locOf(double lat, double lon) {
-        final g = Gcj02Converter.wgs84ToGcj02(lat, lon);
+        final g = GeoConvert.wgs84ToGcj02(lat, lon);
         return '${g[1]},${g[0]}';
       }
 

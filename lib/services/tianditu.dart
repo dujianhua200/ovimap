@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../geo/gcj02.dart';
+import '../geo/geo_convert.dart';
 
 /// 内置天地图开发者 key（单一来源；`AppState.builtinTdtKey` 引用本常量）。
 ///
@@ -31,7 +31,7 @@ class SearchResult {
 ///
 /// - **瓦片**为 CGCS2000 ≈ WGS84；但 **v2/search 的 POI 检索数据实测是
 ///   GCJ-02 火星坐标**（信阳地区偏移约 300~600 米）。官方"无需纠偏"仅指
-///   瓦片——因此本客户端在出口统一把检索结果过 `Gcj02Converter.gcj02ToWgs84`
+///   瓦片——因此本客户端在出口统一把检索结果过 `GeoConvert.gcj02ToWgs84`
 ///   （可用 [search] 的 `convertGcj` 关闭，配合设置项「天地图地名坐标系」），
 ///   保证 app 内存储统一 WGS84（第十九批实测修正，原注释"不做 GCJ 转换"
 ///   属错误认知）。
@@ -118,7 +118,7 @@ class TiandituClient {
       if (name.isEmpty) continue;
       // 天地图检索 POI 实测为 GCJ-02，出口统一纠偏为 WGS84（app 内存储同系）。
       final wgs = convertGcj
-          ? Gcj02Converter.gcj02ToWgs84(ll[0], ll[1])
+          ? GeoConvert.gcj02ToWgs84(ll[0], ll[1])
           : ll;
       out.add(SearchResult(
         name: name,
@@ -134,7 +134,7 @@ class TiandituClient {
       final ll = parseLonlat((area['lonlat'] as String?) ?? '');
       if (name.isNotEmpty && ll != null) {
         final wgs = convertGcj
-            ? Gcj02Converter.gcj02ToWgs84(ll[0], ll[1])
+            ? GeoConvert.gcj02ToWgs84(ll[0], ll[1])
             : ll;
         out.add(SearchResult(
             name: name, address: '', lat: wgs[0], lon: wgs[1]));

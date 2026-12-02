@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:ovimap/geo/gcj02.dart';
+import 'package:ovimap/geo/geo_convert.dart';
 import 'package:ovimap/services/tianditu.dart';
 
 /// QA 第十九批独立验证（不依赖工程师的 fixture / 参考值）：
@@ -70,7 +70,7 @@ void main() {
       test('${entry.key} ${entry.value}: 逆变换还原误差 < 1e-4°', () {
         final wgs = entry.value;
         final gcj = refWgsToGcj(wgs[0], wgs[1]);
-        final back = Gcj02Converter.gcj02ToWgs84(gcj[0], gcj[1]);
+        final back = GeoConvert.gcj02ToWgs84(gcj[0], gcj[1]);
         final dLat = (back[0] - wgs[0]).abs();
         final dLon = (back[1] - wgs[1]).abs();
         expect(dLat, lessThan(1e-4), reason: '${entry.key} lat 还原误差 $dLat');
@@ -79,7 +79,7 @@ void main() {
     }
 
     test('信阳偏移量级：gcj02ToWgs84 输入输出差 100~700 米', () {
-      final out = Gcj02Converter.gcj02ToWgs84(32.1, 114.08);
+      final out = GeoConvert.gcj02ToWgs84(32.1, 114.08);
       // haversine（米）
       double havM(double la1, double lo1, double la2, double lo2) {
         const r = 6371000.0;
@@ -104,26 +104,26 @@ void main() {
         [35.6762, 139.6503], // 东京
       ];
       for (final p in overseas) {
-        final r = Gcj02Converter.gcj02ToWgs84(p[0], p[1]);
+        final r = GeoConvert.gcj02ToWgs84(p[0], p[1]);
         expect(r[0], p[0], reason: '境外 lat 应原样');
         expect(r[1], p[1], reason: '境外 lon 应原样');
-        expect(Gcj02Converter.outOfChina(p[0], p[1]), isTrue);
+        expect(GeoConvert.outOfChina(p[0], p[1]), isTrue);
       }
     });
 
     test('边界/异常输入不崩：NaN/Infinity/边界点', () {
       // NaN：不抛异常（返回 NaN 即视为不崩）
-      final nan = Gcj02Converter.gcj02ToWgs84(double.nan, double.nan);
+      final nan = GeoConvert.gcj02ToWgs84(double.nan, double.nan);
       expect(nan.length, 2);
       // Infinity：境外判定 → 原样
-      final inf = Gcj02Converter.gcj02ToWgs84(double.infinity, 114.0);
+      final inf = GeoConvert.gcj02ToWgs84(double.infinity, 114.0);
       expect(inf[0], double.infinity);
-      final inf2 = Gcj02Converter.gcj02ToWgs84(32.1, double.negativeInfinity);
+      final inf2 = GeoConvert.gcj02ToWgs84(32.1, double.negativeInfinity);
       expect(inf2[1], double.negativeInfinity);
       // 边界点不崩
-      Gcj02Converter.gcj02ToWgs84(0.9, 72.1);
-      Gcj02Converter.gcj02ToWgs84(55.8, 137.8);
-      Gcj02Converter.gcj02ToWgs84(0.0, 0.0);
+      GeoConvert.gcj02ToWgs84(0.9, 72.1);
+      GeoConvert.gcj02ToWgs84(55.8, 137.8);
+      GeoConvert.gcj02ToWgs84(0.0, 0.0);
     });
   });
 

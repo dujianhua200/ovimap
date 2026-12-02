@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:ovimap/geo/gcj02.dart';
+import 'package:ovimap/geo/geo_convert.dart';
 import 'package:ovimap/services/search.dart';
 import 'package:ovimap/services/tianditu.dart';
 import 'package:ovimap/state/app_state.dart';
@@ -24,8 +24,8 @@ void main() {
         [22.5431, 114.0579], // 深圳
       ];
       for (final p in points) {
-        final gcj = Gcj02Converter.wgs84ToGcj02(p[0], p[1]);
-        final back = Gcj02Converter.gcj02ToWgs84(gcj[0], gcj[1]);
+        final gcj = GeoConvert.wgs84ToGcj02(p[0], p[1]);
+        final back = GeoConvert.gcj02ToWgs84(gcj[0], gcj[1]);
         expect((back[0] - p[0]).abs(), lessThan(1e-5),
             reason: 'lat 往返不一致 @ $p');
         expect((back[1] - p[1]).abs(), lessThan(1e-5),
@@ -35,13 +35,13 @@ void main() {
 
     test('偏移量级：信阳 (32.10,114.08) 转换偏移 100~700 米（证明转换发生且合理）', () {
       const lat = 32.10, lon = 114.08;
-      final gcj = Gcj02Converter.wgs84ToGcj02(lat, lon);
+      final gcj = GeoConvert.wgs84ToGcj02(lat, lon);
       final offsetM = SearchService.haversineM(lat, lon, gcj[0], gcj[1]);
       expect(offsetM, greaterThan(100));
       expect(offsetM, lessThan(700));
 
       // 反向：GCJ→WGS 同样应产生同量级偏移（近似逆变换有效）
-      final wgs = Gcj02Converter.gcj02ToWgs84(lat, lon);
+      final wgs = GeoConvert.gcj02ToWgs84(lat, lon);
       final offsetM2 = SearchService.haversineM(lat, lon, wgs[0], wgs[1]);
       expect(offsetM2, greaterThan(100));
       expect(offsetM2, lessThan(700));
@@ -50,26 +50,26 @@ void main() {
     });
 
     test('境外坐标原样返回（不偏移）', () {
-      expect(Gcj02Converter.outOfChina(40.7128, -74.0060), isTrue); // 纽约
-      expect(Gcj02Converter.outOfChina(51.5074, -0.1278), isTrue); // 伦敦
-      expect(Gcj02Converter.outOfChina(32.10, 114.08), isFalse); // 信阳境内
+      expect(GeoConvert.outOfChina(40.7128, -74.0060), isTrue); // 纽约
+      expect(GeoConvert.outOfChina(51.5074, -0.1278), isTrue); // 伦敦
+      expect(GeoConvert.outOfChina(32.10, 114.08), isFalse); // 信阳境内
 
-      final a = Gcj02Converter.gcj02ToWgs84(40.7128, -74.0060);
+      final a = GeoConvert.gcj02ToWgs84(40.7128, -74.0060);
       expect(a[0], 40.7128);
       expect(a[1], -74.0060);
-      final b = Gcj02Converter.wgs84ToGcj02(51.5074, -0.1278);
+      final b = GeoConvert.wgs84ToGcj02(51.5074, -0.1278);
       expect(b[0], 51.5074);
       expect(b[1], -0.1278);
     });
 
     test('北京/上海已知点：偏移量级落在公开参考值的合理区间（300~800 米）', () {
       // 不硬编码精确期望值（防公式版本差异），只断言量级合理。
-      final bj = Gcj02Converter.wgs84ToGcj02(39.9042, 116.4074);
+      final bj = GeoConvert.wgs84ToGcj02(39.9042, 116.4074);
       final bjM = SearchService.haversineM(39.9042, 116.4074, bj[0], bj[1]);
       expect(bjM, greaterThan(300));
       expect(bjM, lessThan(800));
 
-      final sh = Gcj02Converter.wgs84ToGcj02(31.2304, 121.4737);
+      final sh = GeoConvert.wgs84ToGcj02(31.2304, 121.4737);
       final shM = SearchService.haversineM(31.2304, 121.4737, sh[0], sh[1]);
       expect(shM, greaterThan(300));
       expect(shM, lessThan(800));
@@ -120,7 +120,7 @@ void main() {
       expect(offsetM, greaterThan(100));
       expect(offsetM, lessThan(700));
       // 偏移方向一致性：对纠偏结果再正向加密，应回到原始返回坐标（误差 1e-3° 内）
-      final back = Gcj02Converter.wgs84ToGcj02(r.lat, r.lon);
+      final back = GeoConvert.wgs84ToGcj02(r.lat, r.lon);
       expect((back[0] - 32.10).abs(), lessThan(1e-3));
       expect((back[1] - 114.08).abs(), lessThan(1e-3));
     });
