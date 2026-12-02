@@ -344,5 +344,21 @@ void main() {
       };
       expect(await api().fetchCadcraft('nope'), isNull);
     });
+
+    test('X-Device-Name 头值 ASCII 安全：中文设备名百分号编码（真实 HTTP 不抛 FormatException）',
+        () {
+      // 回归：默认设备名是中文（「手机」「电脑-…」），原样进 HTTP 头会触发
+      // dart:io FormatException，真实请求发不出去（覆盖点测试测不到）。
+      expect(SyncApi.headerSafeValue('PC-01'), 'PC-01');
+      expect(SyncApi.headerSafeValue('a%b'), 'a%25b');
+      final enc = SyncApi.headerSafeValue('电脑-A');
+      expect(enc, '%E7%94%B5%E8%84%91-A');
+      expect(enc.codeUnits.every((c) => c >= 0x20 && c <= 0x7E), isTrue);
+      expect(
+          SyncApi.headerSafeValue('手机')
+              .codeUnits
+              .every((c) => c >= 0x20 && c <= 0x7E),
+          isTrue);
+    });
   });
 }

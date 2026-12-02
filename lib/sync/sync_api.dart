@@ -72,9 +72,28 @@ class SyncApi {
   Map<String, String> get _headers => {
         'Authorization': 'Bearer $token',
         'X-Device-Id': deviceId,
-        'X-Device-Name': deviceName,
+        'X-Device-Name': headerSafeValue(deviceName),
         'Accept': 'application/json',
       };
+
+  /// HTTP 头值必须是 ASCII：设备名含中文（如默认名「手机」「电脑-…」）时
+  /// 原样放进头会触发 dart:io `FormatException: Invalid HTTP header field
+  /// value`，请求根本发不出去。非 ASCII 字符按 UTF-8 百分号编码（ASCII
+  /// 原样保留，含 `%` 本身也编码以免歧义）；服务端不读此头（设备名以
+  /// JSON 信封体内的 `deviceName` 为准），故编码不影响协议。
+  static String headerSafeValue(String v) {
+    final b = StringBuffer();
+    for (final rune in v.runes) {
+      if (rune >= 0x20 && rune <= 0x7E && rune != 0x25) {
+        b.writeCharCode(rune);
+      } else {
+        for (final byte in utf8.encode(String.fromCharCode(rune))) {
+          b.write('%${byte.toRadixString(16).toUpperCase().padLeft(2, '0')}');
+        }
+      }
+    }
+    return b.toString();
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) {
     final b = base.endsWith('/') ? base.substring(0, base.length - 1) : base;

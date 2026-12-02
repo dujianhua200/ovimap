@@ -52,7 +52,9 @@ void main() {
     await api().fetchIndex();
     expect(seen!['Authorization'], 'Bearer tok-test');
     expect(seen!['X-Device-Id'], 'dev-A');
-    expect(seen!['X-Device-Name'], '电脑-A');
+    // 头值必须 ASCII：中文设备名百分号编码（原样进头真实 HTTP 会抛
+    // FormatException）；服务端不读此头，设备名以信封体为准。
+    expect(seen!['X-Device-Name'], '%E7%94%B5%E8%84%91-A');
   });
 
   test('fetchIndex：解析 items', () async {
