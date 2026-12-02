@@ -996,7 +996,12 @@ void main() {
     });
 
     test('dialogs / settings：高德 Key 设置入口与导出链路接线', () async {
-      final dlg = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final dlg = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       expect(dlg.contains('showAmapKeyDialog'), isTrue);
       expect(dlg.contains('amapKey: amapKey'), isTrue);
       expect(dlg.contains('BasemapFetcher.fetchFor'), isTrue,

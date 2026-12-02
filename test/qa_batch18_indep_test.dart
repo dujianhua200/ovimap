@@ -257,7 +257,12 @@ void main() {
 
   group('C/R1 独立源级审计（UI 内联逻辑，源级+导出链路断言）', () {
     test('恢复路径无强制回落；导出链路 rangeM 直通 DxfExporter', () async {
-      final dlg = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final dlg = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       // 恢复：?? 880 兜底，其后无 "不在档位→880" 回落
       expect(dlg.contains("prefs.getDouble('dxfRangeM') ?? 50"), isTrue);
       expect(dlg.contains('contains(rangeM)) rangeM = 880'), isFalse);
@@ -279,7 +284,12 @@ void main() {
       // 现状：恢复不做 20~5000 夹紧，越界值以「自定义(x)m」显示并直接用于导出。
       // 旧版本值域只有 {300,500,880,1000}（均合法），越界值只可能来自
       // 手工改 prefs / 数据损坏，低概率脏数据。记录现状，防无意改动无感知。
-      final dlg = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final dlg = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       expect(dlg.contains('?? 50'), isTrue);
       expect(dlg.contains('clamp(20'), isFalse);
     });

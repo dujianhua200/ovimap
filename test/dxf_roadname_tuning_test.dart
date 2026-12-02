@@ -386,7 +386,12 @@ void main() {
 
   test('UI 接线：DXF 选项对话框含「小路也标路名」开关，默认关并传入 export', () {
     // 轻量源级断言（与 qa_indep 的源码取证同口径）：确认 UI 默认值与传参链路。
-    final src = File('lib/ui/dialogs.dart').readAsStringSync();
+    // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+    final src = File('lib/ui/dialogs.dart').readAsStringSync() +
+        File('lib/ui/export_dialogs.dart').readAsStringSync() +
+        File('lib/ui/import_dialogs.dart').readAsStringSync() +
+        File('lib/ui/cadcraft_dialogs.dart').readAsStringSync() +
+        File('lib/ui/sync_dialogs.dart').readAsStringSync();
     // 默认值：不勾（false）——与导出层 showMinorRoadNames 默认 false 一致
     expect(src.contains("opt('dxfMinorRoadNames', false)"), isTrue,
         reason: 'UI 开关 dxfMinorRoadNames 默认应为关');

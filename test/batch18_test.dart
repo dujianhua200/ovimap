@@ -197,7 +197,12 @@ void main() {
 
   group('R1 底图范围档位与自定义（源级接线断言）', () {
     test('档位含 30/50/100/200/300/500/880，强制回落逻辑已移除，自定义可持久化恢复', () async {
-      final src = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final src = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       // 档位：30/50/100/200/300/500/880（v3.9.3 补 30/200 两档，线路设计常用）
       expect(src.contains('[30, 50, 100, 200, 300, 500, 880]'), isTrue);
       // 旧的四档（300/500/880/1000）已替换

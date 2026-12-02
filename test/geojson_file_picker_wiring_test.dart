@@ -5,7 +5,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final src = File('lib/ui/dialogs.dart').readAsStringSync();
+  // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+  final src = File('lib/ui/dialogs.dart').readAsStringSync() +
+      File('lib/ui/export_dialogs.dart').readAsStringSync() +
+      File('lib/ui/import_dialogs.dart').readAsStringSync() +
+      File('lib/ui/cadcraft_dialogs.dart').readAsStringSync() +
+      File('lib/ui/sync_dialogs.dart').readAsStringSync();
 
   test('从文件选择入口：确实调用 file_picker 的 SAF 选择器 + 扩展名过滤', () {
     expect(src, contains("import 'package:file_picker/file_picker.dart';"));

@@ -161,7 +161,12 @@ void main() {
       expect(dxf.contains('overpassEndpoints: overpassEndpoints'), isTrue,
           reason: 'export 把端点透传给 fetchFor');
 
-      final dlg = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final dlg = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       expect(dlg.contains('showOverpassEndpointsDialog'), isTrue);
       expect(dlg.contains('overpassEndpoints: overpassEndpoints'), isTrue,
           reason: 'DXF 导出选项：检测与导出都带上自定义端点');
@@ -228,7 +233,12 @@ void main() {
     });
 
     test('源级：设置对话框含中文非法提示与整体拦截分支', () async {
-      final dlg = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final dlg = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       expect(dlg.contains('地址需以 http:// 或 https:// 开头'), isTrue);
       expect(dlg.contains('整体拦截'), isTrue, reason: '保存时非法项整体拦截（含说明）');
     });

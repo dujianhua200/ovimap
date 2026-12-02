@@ -267,7 +267,12 @@ void main() {
     });
 
     test('dialogs：DXF 导出与 Key 设置对话框接线', () async {
-      final src = await File('lib/ui/dialogs.dart').readAsString();
+      // dialogs.dart 已拆四域（export/import/cadcraft/sync），源码拼接后断言。
+      final src = await File('lib/ui/dialogs.dart').readAsString() +
+          await File('lib/ui/export_dialogs.dart').readAsString() +
+          await File('lib/ui/import_dialogs.dart').readAsString() +
+          await File('lib/ui/cadcraft_dialogs.dart').readAsString() +
+          await File('lib/ui/sync_dialogs.dart').readAsString();
       // DXF 导出按用户设置传纠偏开关（含 dxf.dart 链路参数）
       expect(src.contains('AppState.prefTdtCoordSys'), isTrue);
       expect(src.contains('convertGcj: convertGcj'), isTrue);
