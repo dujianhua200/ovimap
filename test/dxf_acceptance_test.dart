@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
@@ -95,7 +95,7 @@ void main() {
     );
     final bytes = r.file.readAsBytesSync();
     final text = latin1.decode(bytes);
-    final decoded = gbk_bytes.decode(bytes);
+    final decoded = gbkDecodeBytes(bytes);
 
     // A1 建筑轮廓成片可辨：轮廓 + 填充（HATCH）均存在
     expect(text, contains('JianZhu'));

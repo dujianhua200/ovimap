@@ -2,7 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:ovimap/export/dxf.dart';
@@ -15,7 +15,7 @@ import 'package:ovimap/services/store.dart';
 final store = LabelStore.instance;
 
 /// DXF 文件为 GBK 编码，读文本先解码。
-String readDxf(File f) => gbk_bytes.decode(f.readAsBytesSync());
+String readDxf(File f) => gbkDecodeBytes(f.readAsBytesSync());
 
 void main() {
   late Directory dir;

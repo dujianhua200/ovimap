@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_validate.dart';
 import 'package:ovimap/export/dxf_version.dart';
@@ -28,7 +28,7 @@ void main() {
         basemap: buildSyntheticBasemap(),
         version: v,
       );
-      final text = gbk_bytes.decode(r.file.readAsBytesSync());
+      final text = gbkDecodeBytes(r.file.readAsBytesSync());
       final problems = DxfStructureValidator.validate(text, version: v);
       expect(problems, isEmpty, reason: '${v.name} 结构校验未通过：$problems');
       expect(DxfStructureValidator.isValid(text, version: v), isTrue);

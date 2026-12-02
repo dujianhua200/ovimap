@@ -17,7 +17,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/local_basemap.dart';
@@ -288,7 +288,7 @@ void main() {
         localBasemap: bm,
         rangeM: 50,
       );
-      final e = _parseDxf(gbk_bytes.decode(r.file.readAsBytesSync()));
+      final e = _parseDxf(gbkDecodeBytes(r.file.readAsBytesSync()));
       final size = r.file.lengthSync();
       // ignore: avoid_print
       print('B1 市区50m：cropped(road=${cropped.roads.length} '
@@ -336,7 +336,7 @@ void main() {
           localBasemap: bm,
           rangeM: 50,
         );
-        final e = _parseDxf(gbk_bytes.decode(r.file.readAsBytesSync()));
+        final e = _parseDxf(gbkDecodeBytes(r.file.readAsBytesSync()));
         final size = r.file.lengthSync();
         final bbox = BasemapFetcher.boundsOf(labels, 50);
         final cropped = GeoJsonImporter.cropTo(bm, bbox, toleranceM: 5);
@@ -390,7 +390,7 @@ void main() {
           localBasemap: bm,
           rangeM: rm,
         );
-        final e = _parseDxf(gbk_bytes.decode(r.file.readAsBytesSync()));
+        final e = _parseDxf(gbkDecodeBytes(r.file.readAsBytesSync()));
         sizes[rm] = r.file.lengthSync();
         ents[rm] = _bmEnts(e);
         // ignore: avoid_print
@@ -449,8 +449,8 @@ void main() {
         basemap: bm, // 跳过裁剪 = 旧「回退全量」等价
         rangeM: 50,
       );
-      final eBefore = _parseDxf(gbk_bytes.decode(before.file.readAsBytesSync()));
-      final eAfter = _parseDxf(gbk_bytes.decode(after.file.readAsBytesSync()));
+      final eBefore = _parseDxf(gbkDecodeBytes(before.file.readAsBytesSync()));
+      final eAfter = _parseDxf(gbkDecodeBytes(after.file.readAsBytesSync()));
       final bSize = before.file.lengthSync(), aSize = after.file.lengthSync();
       // ignore: avoid_print
       print('B4 合成(400 要素)：修复前 bmEnts=${_bmEnts(eBefore)} size=$bSize  '
@@ -770,7 +770,7 @@ void main() {
         localBasemapFeatureCap: 60,
         rangeM: 300,
       );
-      final e = _parseDxf(gbk_bytes.decode(r.file.readAsBytesSync()));
+      final e = _parseDxf(gbkDecodeBytes(r.file.readAsBytesSync()));
       expect(_cntLayer(e, 'DiMing'), 60, reason: '应截断到注入上限 60');
       expect(r.warnings.any((w) => w.contains('上限')), isTrue);
       dir.deleteSync(recursive: true);

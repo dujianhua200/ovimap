@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/cadcraft_dxf.dart';
 import 'package:ovimap/export/cadcraft_send.dart';
 import 'package:ovimap/export/dxf.dart';
@@ -589,7 +589,7 @@ void main() {
     final dxfLatin = latin1.decode(r.dxfFile.readAsBytesSync());
     expect(dxfLatin, contains('OVIMAP_GEOREF'));
     // DXF 为 GBK 编码：中文名可解码。
-    final gbkText = gbk_bytes.decode(r.dxfFile.readAsBytesSync());
+    final gbkText = gbkDecodeBytes(r.dxfFile.readAsBytesSync());
     expect(gbkText, contains('分纤盒A'));
   });
 }

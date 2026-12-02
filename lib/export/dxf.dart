@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:gbk_codec/gbk_codec.dart';
-
 import '../geo/geo_util.dart';
 import '../models/fiber_link.dart';
 import '../models/reno_state.dart';
@@ -13,6 +11,7 @@ import 'basemap.dart';
 import 'dxf_layers.dart';
 import 'dxf_validate.dart';
 import 'dxf_version.dart';
+import 'gbk_util.dart';
 import 'local_basemap.dart';
 import 'road_junction.dart';
 import 'topo.dart';
@@ -793,21 +792,8 @@ class DxfExporter {
         fiberNewLenM, fiberRemoveLenM);
   }
 
-  /// GBK 编码（带一次幂等重试）。
-  ///
-  /// `gbk_codec` 的全局 codec `gbk_bytes` 是**惰性初始化**的顶层变量，其构造会
-  /// 构建约两万余项的码表字面量；在极端并行负载（如 `flutter test` 全量并发）
-  /// 下首次初始化偶发瞬时失败（报
-  /// `type 'List<dynamic>' is not a subtype of type 'String'`；
-  /// Dart 惰性初始化抛出后，下次访问会重新执行初始化）。
-  /// 此处重试一次：**输出字节完全不变**，不改 DXF/GBK 任何语义。
-  static List<int> _gbkEncode(String text) {
-    try {
-      return gbk_bytes.encode(text);
-    } catch (_) {
-      return gbk_bytes.encode(text); // 二次访问重新执行惰性初始化
-    }
-  }
+  /// GBK 编码（带一次幂等重试，见 `gbk_util.dart`）。
+  static List<int> _gbkEncode(String text) => gbkEncodeBytes(text);
 
   // ---- 实体输出辅助 ----
 

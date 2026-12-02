@@ -3,7 +3,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 
 import 'package:ovimap/export/cadcraft_dxf.dart';
 import 'package:ovimap/import/cadcraft_dxf_import.dart';
@@ -48,7 +48,7 @@ void main() {
   test('DXF 写出 → GBK 字节导入：与 UTF-8 同计数（联动 DXF 写出为 GBK）', () {
     final dxf = CadcraftDxfExporter.build(name: '测试工程', labels: _labels());
     final out = CadcraftDxfImporter.importDxfBytes(
-      gbk_bytes.encode(dxf.text),
+      gbkEncodeBytes(dxf.text),
       existing: const [],
     );
     expect(out.report.added, 3);

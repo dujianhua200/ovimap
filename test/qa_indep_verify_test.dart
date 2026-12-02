@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_validate.dart';
 import 'package:ovimap/export/dxf_version.dart';
@@ -85,7 +85,7 @@ void main() {
       PathProviderPlatform.instance = _FakePathProvider(dir.path);
       final r = await DxfExporter.export(
           name: 'r12', labels: _poles(), version: DxfVersion.r12);
-      final r12 = gbk_bytes.decode(r.file.readAsBytesSync());
+      final r12 = gbkDecodeBytes(r.file.readAsBytesSync());
       final oldBug = r12.replaceAll('AC1009', 'AC1015'); // 旧 bug 文件
       final p = DxfStructureValidator.validate(oldBug, version: DxfVersion.r2000);
       // 必须检出：缺 $HANDSEED / 缺 OBJECTS / 实体缺句柄 缺 100 子类
@@ -221,7 +221,7 @@ void main() {
             rangeM: 880,
             version: v,
             buildingFill: true); // 显式开启：继续覆盖填充路径
-        final text = gbk_bytes.decode(r.file.readAsBytesSync());
+        final text = gbkDecodeBytes(r.file.readAsBytesSync());
         final ents = _parse(text);
         int cnt(String layer) => ents.where((e) => e.first('8') == layer).length;
         // 底图图层必须都有实体（证明建筑/地名真的进图了）

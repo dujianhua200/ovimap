@@ -10,7 +10,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:http/http.dart' as http;
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
@@ -236,7 +236,7 @@ void main() {
         rangeM: 300,
         convertGcj: false,
       );
-      final dxf = gbk_bytes.decode(r.file.readAsBytesSync());
+      final dxf = gbkDecodeBytes(r.file.readAsBytesSync());
       expect(_entitiesOnLayer(dxf, 'DiMing'), 0,
           reason: '旧缓存里的远端地名不得进入 DiMing 层');
       for (final p in _far) {
@@ -278,7 +278,7 @@ void main() {
         rangeM: 300,
         convertGcj: false,
       );
-      final dxf = gbk_bytes.decode(r.file.readAsBytesSync());
+      final dxf = gbkDecodeBytes(r.file.readAsBytesSync());
       expect(_entitiesOnLayer(dxf, 'DiMing'), greaterThan(0),
           reason: '框内地名不得被裁剪误杀（用户身边的小区必须留下）');
       for (final p in _near) {

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
 import 'package:ovimap/models/map_label.dart';
@@ -67,7 +67,7 @@ void main() {
         version: DxfVersion.r12);
     final f = r.file;
     final bytes = f.readAsBytesSync();
-    final text = gbk_bytes.decode(bytes);
+    final text = gbkDecodeBytes(bytes);
 
     expect(r.warnings, isEmpty);
     expect(text, contains(r'$DWGCODEPAGE'));
@@ -135,7 +135,7 @@ void main() {
         labels: labels,
         includeSurroundings: false,
         version: DxfVersion.r12);
-    final text = gbk_bytes.decode(r.file.readAsBytesSync());
+    final text = gbkDecodeBytes(r.file.readAsBytesSync());
 
     expect(text, contains('ZhuangHao'));
     expect(text, contains('K0+'));
@@ -191,7 +191,7 @@ void main() {
         labels: labels,
         includeSurroundings: false,
         version: DxfVersion.r12);
-    final text = gbk_bytes.decode(r.file.readAsBytesSync());
+    final text = gbkDecodeBytes(r.file.readAsBytesSync());
 
     // 显式边仍在：光交→分光箱距离标注
     expect(text, contains('237.8'));

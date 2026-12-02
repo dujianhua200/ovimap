@@ -13,7 +13,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/local_basemap.dart';
@@ -161,7 +161,7 @@ void main() {
         localBasemap: full,
         rangeM: 50,
       );
-      final eAfter = _parse(gbk_bytes.decode(after.file.readAsBytesSync()));
+      final eAfter = _parse(gbkDecodeBytes(after.file.readAsBytesSync()));
       expect(_cnt(eAfter, 'DaoLuBian'), 0, reason: '框内无道路，不得回退全量写底图道路');
       expect(_cnt(eAfter, 'JianZhu'), 0, reason: '框内无建筑，不得回退全量');
       expect(_cnt(eAfter, 'JianZhuFill'), 0);
@@ -178,7 +178,7 @@ void main() {
         basemap: full, // 跳过裁剪 = 旧「回退全量」效果
         rangeM: 50,
       );
-      final eBefore = _parse(gbk_bytes.decode(before.file.readAsBytesSync()));
+      final eBefore = _parse(gbkDecodeBytes(before.file.readAsBytesSync()));
       final afterBmEnts = _bmEnts(eAfter);
       final beforeBmEnts = _bmEnts(eBefore);
       // ignore: avoid_print
@@ -331,7 +331,7 @@ void main() {
         localBasemap: bm,
         rangeM: 300,
       );
-      final e = _parse(gbk_bytes.decode(r.file.readAsBytesSync()));
+      final e = _parse(gbkDecodeBytes(r.file.readAsBytesSync()));
       expect(_cnt(e, 'DaoLuBian'), greaterThan(0), reason: '框内道路应出图');
       expect(_cnt(e, 'JianZhu'), greaterThan(0), reason: '框内建筑应出图');
       expect(_cnt(e, 'DiMing'), greaterThan(0), reason: '框内地名应出图');
@@ -394,7 +394,7 @@ void main() {
         localBasemap: bm,
         localBasemapFeatureCap: 50,
       );
-      final e = _parse(gbk_bytes.decode(r.file.readAsBytesSync()));
+      final e = _parse(gbkDecodeBytes(r.file.readAsBytesSync()));
       expect(_cnt(e, 'DiMing'), 50, reason: '应被截断到注入上限 50');
       expect(r.warnings.any((w) => w.contains('上限')), isTrue,
           reason: '应给出上限截断 warning：${r.warnings}');
@@ -431,7 +431,7 @@ void main() {
         localBasemap: bm,
         rangeM: 50,
       );
-      final e = _parse(gbk_bytes.decode(r.file.readAsBytesSync()));
+      final e = _parse(gbkDecodeBytes(r.file.readAsBytesSync()));
       final size = r.file.lengthSync();
       // ignore: avoid_print
       print('⑥ 真实文件：fullFeatures=$full （道路 ${bm.roads.length}/'

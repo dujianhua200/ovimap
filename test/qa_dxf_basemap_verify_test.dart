@@ -15,7 +15,7 @@ import 'dart:math' as math;
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/archive_book.dart';
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
@@ -339,7 +339,7 @@ void main() {
     }
 
     // GBK 中文：自造名称回读不乱码；'李'=C0EE
-    final decoded = gbk_bytes.decode(bytes);
+    final decoded = gbkDecodeBytes(bytes);
     expect(decoded, contains('验证小区'));
     expect(decoded, contains('验证村'));
     expect(decoded.contains('\uFFFD'), isFalse);
@@ -577,7 +577,7 @@ void main() {
           basemap: bm,
           version: v);
       final bytes = r.file.readAsBytesSync();
-      final decoded = gbk_bytes.decode(bytes);
+      final decoded = gbkDecodeBytes(bytes);
       expect(decoded, contains(cnName), reason: '${v.name}: 特殊字符地名应完整回读');
       expect(decoded, contains('李庄1号楼'));
       expect(decoded.contains('\uFFFD'), isFalse, reason: '${v.name}: 出现替换符=乱码');
@@ -817,7 +817,7 @@ void main() {
     final text = latin1.decode(r.file.readAsBytesSync());
     expect(text, contains('DaoLuBian'));
     expect(text, contains('JianZhu'));
-    expect(gbk_bytes.decode(r.file.readAsBytesSync()), contains('缓存验证村'));
+    expect(gbkDecodeBytes(r.file.readAsBytesSync()), contains('缓存验证村'));
 
     dir.deleteSync(recursive: true);
   }, timeout: const Timeout(Duration(minutes: 2)));

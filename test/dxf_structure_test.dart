@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
 import 'package:ovimap/models/map_label.dart';
@@ -138,7 +138,7 @@ void main() {
 
     // 5. GBK 中文：解码后箱体文字完整，且无 U+FFFD 替换符（乱码迹象）
     // 2026-10-05：标题栏已按用户要求删除，不再断言其内容
-    final decoded = gbk_bytes.decode(bytes);
+    final decoded = gbkDecodeBytes(bytes);
     expect(decoded, isNot(contains('滑洲云图')));
     expect(decoded, contains('李庄光交'));
     expect(decoded.contains('\uFFFD'), isFalse,

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
@@ -194,7 +194,7 @@ void main() {
         version: v,
         buildingFill: true, // 显式开启：本用例继续断言 HATCH/SOLID 填充路径
       );
-      final text = gbk_bytes.decode(r.file.readAsBytesSync());
+      final text = gbkDecodeBytes(r.file.readAsBytesSync());
       expect(text, contains('JianZhu'), reason: '${v.name}: 建筑轮廓层缺失');
       expect(text, contains('DaoLuBian'), reason: '${v.name}: 道路双线层缺失');
       expect(text, contains('DiMing'), reason: '${v.name}: 地名层缺失');

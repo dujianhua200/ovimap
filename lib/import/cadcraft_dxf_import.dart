@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:gbk_codec/gbk_codec.dart';
-
+import '../export/gbk_util.dart';
 import '../geo/mercator.dart';
 import '../models/map_label.dart';
 import 'geojson_import.dart';
@@ -75,7 +74,7 @@ class CadcraftDxfImporter {
     try {
       text = utf8.decode(bytes);
     } on FormatException {
-      text = gbk_bytes.decode(bytes);
+      text = gbkDecodeBytes(bytes);
     }
     return parse(text);
   }
@@ -93,7 +92,7 @@ class CadcraftDxfImporter {
     try {
       text = utf8.decode(bytes);
     } on FormatException {
-      text = gbk_bytes.decode(bytes);
+      text = gbkDecodeBytes(bytes);
     }
     return importDxf(text, existing: existing);
   }

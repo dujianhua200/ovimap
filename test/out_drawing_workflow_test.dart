@@ -7,7 +7,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/analysis/route_check.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_version.dart';
@@ -77,7 +77,7 @@ void main() {
       includeSurroundings: false,
       version: DxfVersion.r12,
     );
-    return gbk_bytes.decode(r.file.readAsBytesSync());
+    return gbkDecodeBytes(r.file.readAsBytesSync());
   }
 
   test('全链路：打点 → 批量设「埋地」→ 段标实时带前缀 → 体检通过 → DXF 同口径', () async {

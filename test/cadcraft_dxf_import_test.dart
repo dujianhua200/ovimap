@@ -5,7 +5,7 @@
 // 无 xdata 实体忽略；POLYLINE 旧式结构；$INSUNITS ≠ 6 拒绝；超限坐标跳过不崩；
 // DXF 不覆盖业务字段/note；GBK 字节解析。
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/cadcraft_dxf.dart';
 import 'package:ovimap/import/cadcraft_dxf_import.dart';
 import 'package:ovimap/models/map_label.dart';
@@ -203,7 +203,7 @@ void main() {
   test('GBK 字节解析：与字符串解析一致', () {
     final labels = _sample();
     final built = CadcraftDxfExporter.build(name: '样例工程', labels: labels);
-    final bytes = gbk_bytes.encode(built.text);
+    final bytes = gbkEncodeBytes(built.text);
     final parsed = CadcraftDxfImporter.parseBytes(bytes);
     expect(parsed.labels.length, labels.length);
     expect(parsed.warnings, isEmpty);

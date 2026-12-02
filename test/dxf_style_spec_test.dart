@@ -3,7 +3,7 @@
 // - 标签与字体和谐匹配：主 2.0mm / 次 1.5~1.6mm（同样走纸面换算）
 // - 道路宽度放大一倍（半宽 mm 表 ×2）
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'dart:io';
 
 import 'package:ovimap/export/dxf.dart';
@@ -36,7 +36,7 @@ void main() {
     final r = await DxfExporter.export(
         name: 'style_juli', labels: _route(), version: DxfVersion.r2000);
     // DXF 以 GBK 写出（与其它导出用例同口径）。
-    final text = gbk_bytes.decode(r.file.readAsBytesSync());
+    final text = gbkDecodeBytes(r.file.readAsBytesSync());
 
     // 按实体切分后取 JuLi 层的字高（组码 40）——避免大文本上的复杂正则回溯。
     final juLi = <double>[];

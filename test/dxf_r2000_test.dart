@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:ovimap/export/dxf.dart';
 import 'package:ovimap/export/dxf_validate.dart';
 import 'package:ovimap/export/dxf_version.dart';
@@ -79,7 +79,7 @@ void main() {
         reason: '道路中心线应至少 3 个等级真彩');
 
     // GBK 中文完整、无乱码；'李' = 0xC0 0xEE
-    final decoded = gbk_bytes.decode(bytes);
+    final decoded = gbkDecodeBytes(bytes);
     expect(decoded, contains('李庄村'));
     expect(decoded, contains('和谐花园'));
     expect(decoded, contains('主干道'));
@@ -98,7 +98,7 @@ void main() {
     expect(text, contains('\n100\nAcDbEntity\n'), reason: 'R2000 实体须有子类标记');
     expect(text, contains(r'$HANDSEED'), reason: 'R2000 须有 \$HANDSEED');
     expect(text, contains('OBJECTS'), reason: 'R2000 须有 OBJECTS 段');
-    final decoded20 = gbk_bytes.decode(bytes);
+    final decoded20 = gbkDecodeBytes(bytes);
     final p20 = DxfStructureValidator.validate(decoded20, version: DxfVersion.r2000);
     expect(p20, isEmpty, reason: 'R2000 结构自洽校验失败：$p20');
 
@@ -133,7 +133,7 @@ void main() {
       expect(text, contains(layer), reason: '缺少图层 $layer');
     }
     // GBK 中文完整
-    final decoded = gbk_bytes.decode(bytes);
+    final decoded = gbkDecodeBytes(bytes);
     expect(decoded.contains('\uFFFD'), isFalse);
 
     dir.deleteSync(recursive: true);
@@ -157,7 +157,7 @@ void main() {
     expect(text, isNot(contains('\n370\n')));
     expect(text, isNot(contains('\n420\n')));
     // 默认导出亦须结构合法（防复发闸门）
-    final pd = DxfStructureValidator.validate(gbk_bytes.decode(bytes),
+    final pd = DxfStructureValidator.validate(gbkDecodeBytes(bytes),
         version: DxfVersion.r12);
     expect(pd, isEmpty, reason: 'R12 结构自洽校验失败：$pd');
     dir.deleteSync(recursive: true);

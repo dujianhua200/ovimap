@@ -1,13 +1,12 @@
 import 'dart:io';
 
-import 'package:gbk_codec/gbk_codec.dart';
-
 import '../geo/mercator.dart';
 import '../models/label_type.dart';
 import '../models/map_label.dart';
 import '../services/store.dart';
 import 'dxf_validate.dart';
 import 'dxf_version.dart';
+import 'gbk_util.dart';
 import 'geojson.dart';
 
 /// CadCraft 联动 DXF 写出器（独立路径，见 `docs/cadcraft-link.md` §4）。
@@ -433,14 +432,8 @@ class CadcraftDxfExporter {
         '1000\n${clean(type, 'type')}\n';
   }
 
-  /// GBK 编码（带一次幂等重试，与现有 DXF 写出器同款，见 dxf.dart）。
-  static List<int> _gbkEncode(String text) {
-    try {
-      return gbk_bytes.encode(text);
-    } catch (_) {
-      return gbk_bytes.encode(text);
-    }
-  }
+  /// GBK 编码（带一次幂等重试，见 `gbk_util.dart`）。
+  static List<int> _gbkEncode(String text) => gbkEncodeBytes(text);
 }
 
 /// 联动 DXF 构建结果（文本 + 警告）。

@@ -13,7 +13,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gbk_codec/gbk_codec.dart';
+import 'package:ovimap/export/gbk_util.dart';
 import 'package:http/http.dart' as http;
 import 'package:ovimap/export/basemap.dart';
 import 'package:ovimap/export/dxf.dart';
@@ -266,7 +266,7 @@ void main() {
         // 关键：不传 basemap / localBasemap → 由 fetchFor 读缓存
       );
 
-      final dxf = gbk_bytes.decode(r.file.readAsBytesSync());
+      final dxf = gbkDecodeBytes(r.file.readAsBytesSync());
       expect(_entitiesOnLayer(dxf, 'DiMing'), 0,
           reason: '旧缓存里的远端地名不得出现在 DXF 的 DiMing 层');
       for (final p in _farPlaces) {
